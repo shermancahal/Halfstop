@@ -1,7 +1,7 @@
 {
   "name": "Halfstop",
   "short_name": "Halfstop",
-  "description": "A field atlas for photographers. Scout locations, pin waypoints, and time sunrise, moonset, eclipses and aurora on maps that work with no signal.",
+  "description": "Maps for photographers. Scout locations, pin waypoints, check sunrise, moonrise, eclipses and aurora, and take the map offline.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
