@@ -602,6 +602,7 @@ input[type="search"]:focus, select:focus { border-color: var(--clay); outline: n
 }
 .scout-lede h2 { margin: 0 0 14px; max-width: 20ch; }
 .scout-lede p { margin: 0; color: var(--ink-2); font-size: 1.02rem; max-width: 54ch; }
+.scout-lede p + p { margin-top: 12px; }
 
 .scout-shot { margin: 0; }
 .scout-shot img {
@@ -827,6 +828,7 @@ input[type="search"]:focus, select:focus { border-color: var(--clay); outline: n
 .costs-trial { margin: 14px 0 0; font-size: .9rem; color: var(--ink-2); }
 /* And how to begin, which is a sentence rather than a second button: there is
    already one of those at the foot of the page. */
+.costs-once { margin: -12px 0 28px; color: var(--ink-2); }
 .costs-start { margin: 22px 0; }
 
 /* Terms, privacy and help at the foot of the settings menu: one row, small,
