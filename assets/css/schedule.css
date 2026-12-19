@@ -1,0 +1,141 @@
+/* ==========================================================================
+   schedule.html — the group availability calendar.
+   Built only from site.css tokens, so it follows the light and dark themes
+   and the settings menu's theme choice with nothing of its own to switch.
+   Every class is prefixed sched- so none can collide with the rest of the site.
+   ========================================================================== */
+
+.sched-section { padding: 8px 0 0; }
+
+.sched-who {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; align-items: end;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm); padding: 18px 20px; margin-bottom: 22px;
+}
+.sched-field { max-width: 420px; }
+.sched-field label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+.sched-field input {
+  width: 100%; font: inherit; font-size: 16px; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  padding: 11px 14px; min-height: 46px;
+}
+.sched-field input:focus { border-color: var(--clay); outline: none; box-shadow: 0 0 0 3px var(--clay-soft); }
+.sched-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.sched-actions .button { min-height: 46px; }
+.sched-status { grid-column: 1 / -1; margin: 0; min-height: 1.5em; font-size: .93rem; color: var(--ink-3); }
+.sched-status.is-ok { color: var(--pine); }
+.sched-status.is-warn { color: var(--clay); }
+.sched-pick { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 14px; }
+.sched-pick[hidden] { display: none; }
+.sched-pick-label { display: block; font-size: .9rem; color: var(--ink-2); margin-bottom: 8px; }
+.sched-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sched-chip {
+  font: inherit; font-size: .9rem; cursor: pointer; color: var(--ink);
+  background: var(--paper-2); border: 1px solid var(--line-strong); border-radius: 999px;
+  padding: 8px 14px; min-height: 40px;
+}
+.sched-chip:hover { border-color: var(--clay); color: var(--clay); }
+.sched-chip[aria-pressed="true"] { background: var(--clay); border-color: var(--clay); color: #fff; }
+
+.sched-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
+
+.sched-cal {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm); padding: clamp(12px, 2vw, 22px);
+}
+.sched-calhead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.sched-calhead h2 { flex: 1; margin: 0; font-size: clamp(1.4rem, 3vw, 1.9rem); }
+.sched-nav {
+  width: 44px; height: 44px; border-radius: 50%; flex: none; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+  font-size: 1.4rem; line-height: 1;
+}
+.sched-nav:hover:not(:disabled) { border-color: var(--clay); color: var(--clay); }
+.sched-nav:disabled { opacity: .35; cursor: default; }
+
+.sched-dow, .sched-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.sched-dow div { font-size: .78rem; font-weight: 600; color: var(--ink-3); text-align: center; padding-bottom: 6px; letter-spacing: .04em; }
+
+.sched-day {
+  position: relative; aspect-ratio: 6 / 5; min-height: 44px; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: space-between; text-align: left;
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 6px 8px;
+  transition: transform .12s ease, border-color .12s ease;
+}
+.sched-day:hover:not(:disabled) { border-color: var(--clay); }
+.sched-day:active:not(:disabled) { transform: scale(.96); }
+.sched-day .n { font-family: var(--font-serif); font-weight: 600; font-size: clamp(.95rem, 1.8vw, 1.2rem); line-height: 1; }
+.sched-day .c { font-size: .78rem; font-weight: 600; line-height: 1; white-space: nowrap; }
+.sched-day.is-blank { visibility: hidden; }
+.sched-day:disabled { background: var(--paper-2); color: var(--ink-3); border-color: transparent; cursor: default; }
+.sched-day.is-hot { color: #fff; }
+.sched-day.is-today .n { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.sched-day.is-focus { outline: 3px solid var(--sky); outline-offset: 2px; }
+.sched-day.is-mine { border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--surface); }
+.sched-day.is-mine::after {
+  content: ""; position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--ink);
+  -webkit-mask: radial-gradient(circle, #000 70%, transparent 71%);
+}
+.sched-day.is-mine::before {
+  content: ""; position: absolute; top: 10px; right: 10.5px; width: 7px; height: 4px; z-index: 1;
+  border-left: 2px solid var(--surface); border-bottom: 2px solid var(--surface); transform: rotate(-45deg);
+}
+
+.sched-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 14px; font-size: .85rem; color: var(--ink-3); }
+.sched-ramp { display: inline-flex; vertical-align: middle; margin: 0 6px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+.sched-ramp i { display: block; width: 22px; height: 12px; }
+.sched-ramp i:nth-child(1) { background: color-mix(in srgb, var(--clay) 15%, var(--surface)); }
+.sched-ramp i:nth-child(2) { background: color-mix(in srgb, var(--clay) 42%, var(--surface)); }
+.sched-ramp i:nth-child(3) { background: color-mix(in srgb, var(--clay) 70%, var(--surface)); }
+.sched-ramp i:nth-child(4) { background: var(--clay); }
+.sched-mine-key { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); vertical-align: -2px; margin-right: 6px; }
+
+.sched-side { display: grid; gap: 16px; }
+.sched-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 18px; }
+.sched-card h3 { font-size: 1.15rem; margin-bottom: .6em; }
+.sched-sub { margin: -4px 0 12px; font-size: .9rem; color: var(--ink-3); }
+.sched-empty { margin: 0; font-size: .92rem; color: var(--ink-3); }
+
+.sched-best { list-style: none; margin: 0; padding: 0; }
+.sched-best li + li { border-top: 1px solid var(--line); }
+.sched-best button {
+  width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 0;
+  font: inherit; color: var(--ink); background: none; border: 0; text-align: left; cursor: pointer;
+}
+.sched-best button:hover .d { color: var(--clay); }
+.sched-best .d { flex: 1; font-weight: 600; }
+.sched-bar { flex: 0 0 70px; height: 8px; border-radius: 4px; background: var(--paper-3); overflow: hidden; }
+.sched-bar i { display: block; height: 100%; background: var(--clay); }
+.sched-best .k { flex: none; min-width: 44px; text-align: right; font-size: .85rem; color: var(--ink-3); white-space: nowrap; }
+
+.sched-who-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sched-who-list li { display: flex; align-items: center; gap: 10px; font-size: .95rem; }
+.sched-who-list li.is-busy { color: var(--ink-3); }
+.sched-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--pine); }
+.sched-who-list li.is-busy .sched-dot { background: transparent; border: 1.5px solid var(--ink-3); }
+.sched-people li { justify-content: space-between; padding: 7px 0; }
+.sched-people li + li { border-top: 1px solid var(--line); }
+.sched-people .k { font-size: .85rem; color: var(--ink-3); white-space: nowrap; }
+.sched-tag { margin-left: 6px; font-size: .72rem; font-weight: 600; color: var(--clay); background: var(--clay-soft); border-radius: 999px; padding: 1px 8px; }
+
+.sched-section :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .sched-grid { grid-template-columns: minmax(0, 1fr); }
+  .sched-side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+}
+@media (max-width: 640px) {
+  .sched-who { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .sched-actions { justify-content: flex-start; }
+  .sched-dow, .sched-days { gap: 4px; }
+  .sched-day { aspect-ratio: 1 / 1; padding: 4px 5px; border-radius: var(--radius-sm); }
+  .sched-day .c { font-size: .7rem; }
+  .sched-day.is-mine::after { width: 12px; height: 12px; top: 4px; right: 4px; }
+  .sched-day.is-mine::before { top: 7px; right: 7.5px; width: 5px; height: 3px; border-width: 1.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sched-day { transition: none; }
+  .sched-day:active:not(:disabled) { transform: none; }
+}
