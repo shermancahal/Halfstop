@@ -55,8 +55,16 @@ export const SITE = {
    */
   androidApp: {
     url: 'https://play.google.com/store/apps/details?id=com.halfstop.app',
-    testing: true,
+    testing: false,
     banner: false,
+  },
+  /*
+   * The iPhone and iPad app on the App Store. The links written into
+   * index.html and faq.html are held to this url by test/app-invite.test.mjs,
+   * the same way the Google Play ones are.
+   */
+  iosApp: {
+    url: 'https://apps.apple.com/us/app/halfstop-field-atlas/id6827359948',
   },
   /*
    * Who may edit page content in place.

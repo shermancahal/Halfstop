@@ -51,3 +51,17 @@ test('app invite: every Google Play link on the pages is the one in config.js', 
   }
   assert.ok(found >= 3, `expected the roadmap, the costs and the FAQ to link to Play; found ${found}`);
 });
+
+test('app invite: every App Store link on the pages is the one in config.js', async () => {
+  assert.match(SITE.iosApp.url, /^https:\/\/apps\.apple\.com\/us\/app\/[a-z0-9-]+\/id\d+$/);
+  let found = 0;
+  for (const page of ['index.html', 'faq.html', 'about.html']) {
+    const html = await readFile(path.join(ROOT, page), 'utf8');
+    for (const [, href] of html.matchAll(/href="(https:\/\/apps\.apple\.com\/[^"]*)"/g)) {
+      if (href.startsWith('https://apps.apple.com/account/')) continue;
+      found += 1;
+      assert.equal(href, SITE.iosApp.url, `${page} links to ${href}`);
+    }
+  }
+  assert.ok(found >= 3, `expected the roadmap, the costs and the FAQ to link to the App Store; found ${found}`);
+});
