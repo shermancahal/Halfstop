@@ -2823,8 +2823,8 @@ export const LAND_LOOKUPS = [
  * symbol like every other pin, and ordered so neighbors differ in hue.
  */
 export const TRACK_COLORS = [
-  '#a8321e', '#2b52a3', '#21573a', '#713f80', '#16706f',
-  '#a3541e', '#922a52', '#4f7a24', '#8f6a0c', '#6e4a2c',
+  '#e0301e', '#3d5afe', '#14995a', '#8e44ec', '#008f8c',
+  '#e05a00', '#e0237a', '#4a9a00', '#1a7fe0', '#9a5b2e',
 ];
 
 export default {

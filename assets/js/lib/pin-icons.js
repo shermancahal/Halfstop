@@ -15,8 +15,8 @@
  * renaming one orphans existing pins - add a new id instead.
  */
 
-/** A pin's color when it has none of its own: ink, the palette's charcoal. */
-export const PIN_INK = '#2A2118';
+/** A pin's color when it has none of its own: Ink, the palette's first. */
+export const PIN_INK = '#24242E';
 
 /** The symbol's color on every pin: white, on a disc of the pin's color. */
 export const PIN_GLYPH = '#FFFFFF';

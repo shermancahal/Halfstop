@@ -1272,8 +1272,8 @@ const swatches = await page.evaluate(() => {
 });
 check('the color row offers twelve and a way to clear it', swatches.total, 13);
 check('one of which is "no color"', swatches.inherit, 1);
-check('the palette\'s natural colors are all there',
-  ['#2a2118', '#a8321e', '#4f7a24', '#2b52a3', '#713f80', '#6e4a2c']
+check('the palette\'s colors are all there',
+  ['#24242e', '#e0301e', '#b98500', '#4a9a00', '#3d5afe', '#8e44ec', '#9a5b2e']
     .every((hex) => swatches.colors.includes(hex)), true);
 check('and each is named, not read out as a hex', swatches.named, 12);
 check('and no colour is offered twice', new Set(swatches.colors).size, swatches.colors.length);
@@ -4832,7 +4832,7 @@ check('offering symbol, colour and folder, each starting on a label rather than 
 // The color menu is words, because twelve identical circles is not a menu.
 const colourWords = await page.locator('.table-bulk-color option').evaluateAll(
   (nodes) => nodes.map((node) => node.textContent));
-check('and the colors are named', colourWords.includes('Ochre') && colourWords.includes('Umber'), true);
+check('and the colors are named', colourWords.includes('Gold') && colourWords.includes('Brown'), true);
 
 await shot(page.locator('#table-editor'), 'table-editor');
 await page.locator('.table-bulk button', { hasText: 'Clear' }).click();

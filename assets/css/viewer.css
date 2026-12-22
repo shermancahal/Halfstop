@@ -466,7 +466,7 @@ html, body { touch-action: pan-x pan-y; }
 .popup-mark {
   flex: none; width: 26px; height: 26px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--pin, #2A2118); color: #fff; border: 2px solid #fff; margin-top: 1px;
+  background: var(--pin, #24242E); color: #fff; border: 2px solid #fff; margin-top: 1px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .popup-mark svg { width: 15px; height: 15px; }
@@ -832,7 +832,7 @@ html, body { touch-action: pan-x pan-y; }
 .folder-item-icon {
   width: 20px; height: 20px; border-radius: 50%; flex: none;
   display: flex; align-items: center; justify-content: center;
-  background: var(--pin, #2A2118); color: #fff; border: 1.5px solid #fff;
+  background: var(--pin, #24242E); color: #fff; border: 1.5px solid #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .folder-item-icon svg { display: block; }
@@ -1340,7 +1340,7 @@ html, body { touch-action: pan-x pan-y; }
 .pin-head-icon {
   width: 34px; height: 34px; border-radius: 50%; flex: none;
   display: flex; align-items: center; justify-content: center;
-  background: var(--pin, #2A2118); color: #fff; border: 2.5px solid #fff;
+  background: var(--pin, #24242E); color: #fff; border: 2.5px solid #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .pin-description {
@@ -2429,7 +2429,7 @@ html, body { touch-action: pan-x pan-y; }
 .waypoint-mark {
   flex: none; width: 24px; height: 24px; border-radius: 999px;
   display: grid; place-items: center;
-  background: var(--pin, #2A2118); color: #fff; border: 2px solid #fff;
+  background: var(--pin, #24242E); color: #fff; border: 2px solid #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .waypoint-body { min-width: 0; }
@@ -2961,7 +2961,7 @@ body.has-table { overflow: hidden; }
 .table-pin {
   display: flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; border-radius: 50%;
-  background: var(--pin, #2A2118); color: #fff; border: 2px solid #fff;
+  background: var(--pin, #24242E); color: #fff; border: 2px solid #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 0 0 1px rgba(0, 0, 0, .12);
 }
 .table-pin svg { display: block; }

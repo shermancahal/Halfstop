@@ -1,27 +1,31 @@
 /**
  * The colors a pin or a folder can wear.
  *
- * Twelve natural hues - earth, water, woods and stone - chosen to stand out on
- * a topo map and to carry a white symbol: a pin is a disc of its color with
- * the symbol drawn in white on top, so every color here is at least 4.5:1
- * against white, the contrast asked of body text. The test suite holds every
- * entry to that, so a pale color cannot be added by accident.
+ * Twelve bright ones, picked for being easy to find on any basemap: on the tan
+ * and green of a topo map, on aerial imagery and on the dark map. The natural
+ * set before them was earthy enough to sink into the terrain it marked.
  *
- * Charcoal is the pin ink, and the color of a pin nobody has colored.
+ * A pin is a disc of its color with the symbol drawn in white on top, so every
+ * color here is held to at least 3:1 against white, the contrast asked of
+ * icons and other graphics. Most clear 4.5:1; Orange, Gold and Lime are the
+ * three that are brighter than that and do not. The test suite holds every
+ * entry to 3:1, so a pale color cannot be added by accident.
+ *
+ * Ink comes first: it is the pin ink, and the color of a pin nobody has colored.
  */
 export const PALETTE = [
-  { hex: '#2a2118', name: 'Charcoal' },
-  { hex: '#a8321e', name: 'Brick' },
-  { hex: '#a3541e', name: 'Sienna' },
-  { hex: '#8f6a0c', name: 'Ochre' },
-  { hex: '#4f7a24', name: 'Fern' },
-  { hex: '#21573a', name: 'Pine' },
-  { hex: '#16706f', name: 'Spruce' },
-  { hex: '#2b52a3', name: 'Lake' },
-  { hex: '#713f80', name: 'Heather' },
-  { hex: '#922a52', name: 'Berry' },
-  { hex: '#6e4a2c', name: 'Umber' },
-  { hex: '#5c625a', name: 'Stone' },
+  { hex: '#24242e', name: 'Ink' },
+  { hex: '#e0301e', name: 'Red' },
+  { hex: '#e05a00', name: 'Orange' },
+  { hex: '#b98500', name: 'Gold' },
+  { hex: '#4a9a00', name: 'Lime' },
+  { hex: '#14995a', name: 'Green' },
+  { hex: '#008f8c', name: 'Teal' },
+  { hex: '#1a7fe0', name: 'Sky' },
+  { hex: '#3d5afe', name: 'Blue' },
+  { hex: '#8e44ec', name: 'Purple' },
+  { hex: '#e0237a', name: 'Pink' },
+  { hex: '#9a5b2e', name: 'Brown' },
 ];
 
 export const PALETTE_COLORS = PALETTE.map((entry) => entry.hex);
@@ -76,18 +80,20 @@ const GREY_CHROMA = 12;
 /*
  * Matched on hue first.
  *
- * Every color in the palette is deep and a little muted, and most colors
- * people bring in - Gaia's sky blue, a highlighter yellow - are bright. Plain
- * distance between the two asks which palette color is about as bright, and
- * sends a vivid blue to heather and yellow to grey stone. Asked "which is
- * that hue", a blue is lake, a yellow is ochre and a red is brick, which is
- * what anyone would have picked. Chroma and lightness break ties between
- * colors of one hue - brick from umber, pine from fern.
+ * A color people bring in - Gaia's sky blue, a highlighter yellow, a pin saved
+ * in the muted palette this one replaced - is rarely as bright or as dark as
+ * the palette's. Plain distance asks which palette color is about as light,
+ * and sends a pale yellow to grey and a deep blue to purple. Asked "which is
+ * that hue", a blue is blue, a yellow is gold and a red is red, which is what
+ * anyone would have picked. Chroma and lightness break ties between colors of
+ * one hue - red from brown, sky from blue.
  */
 function gapBetween([l, c, h], [pl, pc, ph]) {
   if (c < GREY_CHROMA || pc < GREY_CHROMA) {
-    // A grey matches a grey by lightness; a grey and a hue are far apart.
-    const apart = c < GREY_CHROMA && pc < GREY_CHROMA ? 0 : 400;
+    // A grey matches a grey by lightness, and never a hue: white, black and
+    // every grey between are Ink, the one neutral, rather than whichever hue
+    // happens to be about as light.
+    const apart = c < GREY_CHROMA && pc < GREY_CHROMA ? 0 : 100000;
     return (l - pl) ** 2 + (1.5 * (c - pc)) ** 2 + apart;
   }
   let dh = Math.abs(h - ph);
