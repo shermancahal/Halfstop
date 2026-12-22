@@ -318,6 +318,8 @@ const state = {
   storms: null,
   /** Layer ids that answer clicks, so a map click can tell "empty" from "a pin". */
   interactiveLayers: new Set(),
+  /** Layer ids whose pointer handlers are on the map already - see bindFeatureInteractions. */
+  boundLayers: new Set(),
   /** Set once the out-of-range glyph warning has been logged, to log it once. */
   warnedGlyphRange: false,
   /** Two-letter code for the state under the map centre, for route shields. */
@@ -1501,6 +1503,7 @@ function wirePanel() {
   for (const tab of dom.tabs) {
     tab.addEventListener('click', () => selectTab(tab.dataset.tab));
   }
+  wireRail();
   document.getElementById('panel-toggle')?.addEventListener('click', () => {
     setPanelOpen(dom.panel.hidden);
   });
@@ -1857,6 +1860,8 @@ function setPanelOpen(open) {
   dom.panel.hidden = !open;
   dom.app.classList.toggle('is-panel-open', open);
   document.getElementById('panel-toggle')?.setAttribute('aria-expanded', String(open));
+  syncRail();
+  drawStaleTabs();
 }
 
 function selectTab(name) {
@@ -1864,6 +1869,72 @@ function selectTab(name) {
     const selected = tab.dataset.tab === name;
     tab.setAttribute('aria-selected', String(selected));
     dom.tabPanels[tab.dataset.tab].hidden = !selected;
+  }
+  const heading = document.getElementById('panel-heading');
+  const label = [...dom.tabs].find((tab) => tab.dataset.tab === name)?.textContent.trim();
+  if (heading && label) heading.textContent = label;
+  syncRail();
+  drawStaleTabs();
+}
+
+/** The tab on show, or null while the panel is shut. */
+function openTabName() {
+  if (!dom.panel || dom.panel.hidden) return null;
+  return [...(dom.tabs || [])].find((tab) => tab.getAttribute('aria-selected') === 'true')?.dataset.tab || null;
+}
+
+/** The rail lights the button for what is open, and nothing while the panel is shut. */
+function syncRail() {
+  const open = openTabName();
+  for (const button of document.querySelectorAll('.rail-button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.tab === open));
+  }
+}
+
+/*
+ * A rail button opens its tab, or shuts the panel if that tab is what is open.
+ *
+ * The second half is what makes it a rail rather than four links: the button
+ * that brought the panel out is the one that puts it away, where the hand
+ * already is.
+ */
+function wireRail() {
+  for (const button of document.querySelectorAll('.rail-button')) {
+    button.addEventListener('click', () => {
+      if (openTabName() === button.dataset.tab) setPanelOpen(false);
+      else openTab(button.dataset.tab);
+    });
+  }
+  syncRail();
+}
+
+/*
+ * A list nobody can see is drawn when it is next looked at, not on every edit.
+ *
+ * Every change to a folder redrew Folders and Waypoints in full, open or not -
+ * and Folders is every pin in every folder. With a few hundred saved, each pin
+ * saved rebuilt some ten thousand elements and three thousand handlers behind
+ * a closed panel. Now a hidden tab notes that it is out of date and is drawn
+ * the moment it is shown, which is before anybody can see the difference.
+ */
+const staleTabs = new Set();
+
+/** True when `name` is out of sight, so its renderer should stop and wait. */
+function drawnWhenSeen(name) {
+  const panel = dom.tabPanels?.[name];
+  if (!dom.panel || !panel) return false;
+  if (!dom.panel.hidden && !panel.hidden) { staleTabs.delete(name); return false; }
+  staleTabs.add(name);
+  return true;
+}
+
+function drawStaleTabs() {
+  if (!staleTabs.size || !dom.panel || dom.panel.hidden) return;
+  const renderers = { folders: renderFoldersTab, waypoints: renderWaypointsTab };
+  for (const name of [...staleTabs]) {
+    if (dom.tabPanels?.[name]?.hidden) continue;
+    staleTabs.delete(name);
+    renderers[name]?.();
   }
 }
 
@@ -8085,9 +8156,22 @@ async function saveMapImage() {
  * With both, a tap on a trailhead opened two cards over each other saying the
  * same thing in different words, one of which had the save button. Which is
  * what got reported, and it reads as the map arguing with itself.
+ *
+ * ONCE PER LAYER ID, FOR THE LIFE OF THE PAGE
+ *
+ * A handler given a layer id belongs to the map, not to the layer: it outlives
+ * the layer and answers again the moment a layer with that id comes back. The
+ * callers re-add their layers after every basemap switch and every overlay
+ * change that rebuilds the style - and bound them again each time. So every
+ * switch added another copy of each handler, and each copy of the hover ones
+ * runs a feature query on every mouse move. Five switches in, moving the mouse
+ * over the map ran six queries against every pin on it. Reported as the map
+ * slowing down the longer it was used, and fine again in a new tab.
  */
 function bindFeatureInteractions(layerId, { popup = true } = {}) {
   state.interactiveLayers.add(layerId);
+  if (state.boundLayers.has(layerId)) return;
+  state.boundLayers.add(layerId);
   state.map.on('mouseenter', layerId, () => { state.map.getCanvas().style.cursor = 'pointer'; });
   state.map.on('mouseleave', layerId, () => { state.map.getCanvas().style.cursor = ''; });
   if (!popup) return;
@@ -12059,7 +12143,10 @@ function folderOptions({ label = (folder) => folder.name, selected = null, unava
 
 function renderFoldersTab() {
   if (!dom.folderList) return;
+  // Before the wait below: standing a finished trip down is a change to the
+  // data, which has to happen whether or not the list is on screen.
   retireFinishedTrips();
+  if (drawnWhenSeen('folders')) return;
   const folders = sortedFolders();
   const totals = state.folders.totals();
   dom.folderTotals.textContent = totals.folders
@@ -13254,6 +13341,7 @@ function exportFolder(folder) {
  */
 function renderWaypointsTab() {
   if (!dom.waypointList) return;
+  if (drawnWhenSeen('waypoints')) return;
 
   const folders = state.folders.list();
   const needle = state.waypointQuery.trim().toLowerCase();

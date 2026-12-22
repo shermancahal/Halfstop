@@ -390,6 +390,13 @@ await context.addInitScript(() => {
  * that came afterwards took the assumption away.
  */
 const showTab = async (name) => {
+  // On a wide screen the rail is the way in; its button for an open tab shuts
+  // the panel, so it is pressed only when that tab is not already showing.
+  const rail = page.locator(`.rail-button[data-tab="${name}"]`);
+  if (await rail.isVisible()) {
+    if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click();
+    return;
+  }
   if (await page.locator('#panel').isHidden()) {
     await page.locator('#panel-toggle').click();
     await page.waitForTimeout(120);
@@ -1499,8 +1506,45 @@ console.log('\nThe panel waits to be asked, and opens on Layers');
   await fresh.goto(MAP_URL, { waitUntil: 'networkidle' });
   await fresh.waitForTimeout(900);
   check('it starts closed', await fresh.locator('#panel').isHidden(), true);
-  check('and the way to open it is on screen', await fresh.locator('#panel-toggle').isVisible(), true);
   /*
+   * On a wide screen the way in is the rail: four big buttons down the left,
+   * one per tab, where the menu button and a strip of tabs used to be.
+   */
+  check('the rail is on screen, one button per tab',
+    await fresh.locator('.rail-button').evaluateAll((nodes) => nodes
+      .filter((node) => node.getBoundingClientRect().width > 40).map((node) => node.dataset.tab)),
+    ['layers', 'folders', 'waypoints', 'details']);
+  check('and nothing on it is lit while the panel is shut',
+    await fresh.locator('.rail-button[aria-pressed="true"]').count(), 0);
+  check('so the menu button it replaces is not', await fresh.locator('#panel-toggle').isVisible(), false);
+  const railEdge = await fresh.evaluate(() => ({
+    rail: Math.round(document.getElementById('rail').getBoundingClientRect().right),
+    search: Math.round(document.getElementById('map-search').getBoundingClientRect().left),
+  }));
+  check('and the search bar clears it', railEdge.search >= railEdge.rail + 8, true);
+
+  await fresh.locator('.rail-button[data-tab="folders"]').click();
+  await fresh.waitForTimeout(200);
+  check('a rail button opens the panel on its own tab',
+    { panel: await fresh.locator('#panel').isVisible(), folders: await fresh.locator('#tab-folders').isVisible() },
+    { panel: true, folders: true });
+  check('and says so in the panel', (await fresh.locator('#panel-heading').innerText()).trim(), 'Folders');
+  check('and lights its button',
+    await fresh.locator('.rail-button[aria-pressed="true"]').evaluateAll((nodes) => nodes.map((node) => node.dataset.tab)),
+    ['folders']);
+  check('the tab strip it stands in for is not drawn as well', await fresh.locator('.panel-tabs').isVisible(), false);
+  await fresh.locator('.rail-button[data-tab="waypoints"]').click();
+  await fresh.waitForTimeout(150);
+  check('another button moves the panel to its tab',
+    { open: await fresh.locator('#panel').isVisible(), waypoints: await fresh.locator('#tab-waypoints').isVisible(), folders: await fresh.locator('#tab-folders').isVisible() },
+    { open: true, waypoints: true, folders: false });
+  await fresh.locator('.rail-button[data-tab="waypoints"]').click();
+  await fresh.waitForTimeout(250);
+  check('and pressing the lit one shuts the panel', await fresh.locator('#panel').isHidden(), true);
+  check('leaving nothing lit', await fresh.locator('.rail-button[aria-pressed="true"]').count(), 0);
+
+  /*
+   * The menu button still matters on a phone, where there is no rail.
    * The toggle and the search bar are two controls, not one.
    *
    * They sit at the same height in the same surface with the same shadow, and
@@ -1510,6 +1554,11 @@ console.log('\nThe panel waits to be asked, and opens on Layers');
    * toggle, and an earlier draft of this check clicked it a second time and
    * waited a minute for a button that was no longer there.
    */
+  await fresh.setViewportSize({ width: 390, height: 844 });
+  await fresh.waitForTimeout(250);
+  check('on a phone the rail gives way to the menu button',
+    { rail: await fresh.locator('#rail').isVisible(), toggle: await fresh.locator('#panel-toggle').isVisible() },
+    { rail: false, toggle: true });
   const spacing = await fresh.evaluate(() => {
     const button = document.getElementById('panel-toggle').getBoundingClientRect();
     const search = document.getElementById('map-search').getBoundingClientRect();
@@ -1517,8 +1566,24 @@ console.log('\nThe panel waits to be asked, and opens on Layers');
   });
   check('there is clear air between them', spacing.gap >= 12, true);
   check('and the toggle is round, not another pill', /50%|19px/.test(spacing.round), true);
-
   await fresh.locator('#panel-toggle').click();
+  await fresh.waitForTimeout(250);
+  check('where it opens the panel with its tabs', await fresh.locator('.panel-tabs').isVisible(), true);
+  await fresh.keyboard.press('Escape');
+  /*
+   * And on a phone held sideways, which is wider than the panel's breakpoint
+   * but not wide enough for a rail as well: the two together left the map
+   * under half of an 844-wide screen.
+   */
+  await fresh.setViewportSize({ width: 844, height: 390 });
+  await fresh.waitForTimeout(250);
+  check('a phone on its side keeps the menu button, not the rail',
+    { rail: await fresh.locator('#rail').isVisible(), toggle: await fresh.locator('#panel-toggle').isVisible() },
+    { rail: false, toggle: true });
+  await fresh.setViewportSize({ width: 1280, height: 900 });
+  await fresh.waitForTimeout(250);
+
+  await fresh.locator('.rail-button[data-tab="layers"]').click();
   await fresh.waitForTimeout(200);
   check('opening it shows the panel', await fresh.locator('#panel').isVisible(), true);
   check('on the Layers tab', await fresh.locator('#tab-layers').isVisible(), true);
@@ -1573,8 +1638,39 @@ console.log('\nThe panel waits to be asked, and opens on Layers');
   await fresh.locator('#panel-close').click();
   await fresh.waitForTimeout(250);
   check('clicking it closes the panel', await fresh.locator('#panel').isHidden(), true);
-  check('and the toggle comes back', await fresh.locator('#panel-toggle').isVisible(), true);
+  check('and the rail lets go of its button', await fresh.locator('.rail-button[aria-pressed="true"]').count(), 0);
   await fresh.close();
+}
+
+/*
+ * A basemap switch must not leave the map listening twice.
+ *
+ * The folder layers are put back after every style change, and each time they
+ * were wired up again - hover handlers included, every one of which asks the
+ * map what is under the pointer on each mouse move. Ten switches in, one
+ * movement of the mouse ran that query a few dozen times over every pin, and
+ * the page crawled until it was reloaded. Reported as "slows down after adding
+ * a few pins, but a new tab is fine".
+ */
+console.log('\nSwitching maps does not pile up pointer handlers');
+{
+  await showTab('layers');
+  await page.waitForTimeout(300);
+  const handlers = () => page.evaluate(() => Object.entries(window.__map._h)
+    .filter(([key]) => key.includes(':')).reduce((sum, [, list]) => sum + list.length, 0));
+  const radios = page.locator('#basemap-list input[type=radio]');
+  const was = await radios.evaluateAll((nodes) => nodes.findIndex((node) => node.checked));
+  const start = await handlers();
+  check('there are layer handlers to count', start > 0, true);
+  for (const name of ['USGS Topo Modern', 'USGS Topo Classic', 'USGS Topo Modern']) {
+    await page.locator('.layer-row', { hasText: new RegExp(`^${name}$`) }).locator('input[type=radio]').check();
+    await page.waitForTimeout(500);
+  }
+  check('three switches later there are just as many', await handlers(), start);
+  if (was >= 0) {
+    await radios.nth(was).check();
+    await page.waitForTimeout(500);
+  }
 }
 
 console.log('\nEvery basemap previews itself');
@@ -2075,8 +2171,7 @@ check('while the headings are all on screen to choose from',
   });
   await clean.goto(MAP_URL, { waitUntil: 'networkidle' });
   await clean.waitForTimeout(600);
-  await clean.locator('#panel-toggle').click();
-  await clean.locator('.panel-tab', { hasText: /Waypoints/ }).click();
+  await clean.locator('.rail-button[data-tab="waypoints"]').click();
   await clean.waitForTimeout(400);
   await clean.locator('.waypoint-card').first().click();
   await clean.waitForTimeout(900);
@@ -6283,7 +6378,7 @@ console.log('\nThe map opens on the basemap and layers it was last on');
   await fresh.route('**/*', serveStubs);
   await fresh.goto(MAP_URL, { waitUntil: 'networkidle' });
   await fresh.waitForTimeout(900);
-  await fresh.locator('#panel-toggle').click();
+  await fresh.locator('.rail-button[data-tab="layers"]').click();
   await fresh.waitForTimeout(400);
 
   await fresh.locator('.layer-row', { hasText: /^USGS Topo Modern$/ }).locator('input[type=radio]').check();
@@ -6430,7 +6525,7 @@ console.log('\nMetered basemaps are shown and not offered, once billing is live'
   await paid.addInitScript(() => { window.ABMAP_BILLING_LIVE = 'true'; });
   await paid.goto(MAP_URL, { waitUntil: 'networkidle' });
   await paid.waitForTimeout(900);
-  await paid.locator('#panel-toggle').click();
+  await paid.locator('.rail-button[data-tab="layers"]').click();
   await paid.waitForTimeout(400);
 
   const rows = await paid.evaluate(() => [...document.querySelectorAll('#basemap-list .layer-item')]

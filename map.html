@@ -192,6 +192,32 @@
 
   <div class="app-body">
 
+    <!--
+      The four things the panel holds, down the left edge, on a wide screen.
+      Each opens the panel on its own tab, and pressing the one that is open
+      shuts it - the way a field app's tool rail works, and one press instead
+      of a menu button and then a tab. On a phone there is no width to give a
+      rail, so the menu button and the tabs inside the panel stay.
+    -->
+    <nav class="rail" id="rail" aria-label="Panels">
+      <button class="rail-button" type="button" data-tab="layers" aria-controls="panel" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+        <span>Layers</span>
+      </button>
+      <button class="rail-button" type="button" data-tab="folders" aria-controls="panel" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+        <span>Folders</span>
+      </button>
+      <button class="rail-button" type="button" data-tab="waypoints" aria-controls="panel" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span>Waypoints</span>
+      </button>
+      <button class="rail-button" type="button" data-tab="details" aria-controls="panel" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 16.5v-5"/><path d="M12 8h.01"/></svg>
+        <span>Details</span>
+      </button>
+    </nav>
+
     <aside class="panel" id="panel" aria-label="Map controls">
       <!--
         Two glyphs, one button, because it is two gestures.
@@ -217,6 +243,8 @@
         <img class="panel-brand-mark" src="assets/img/brand-128.png" alt="" width="22" height="22">
         <span id="panel-brand-name">Halfstop</span>
       </p>
+      <!-- What the rail opened, named, where the tabs are on a phone. -->
+      <h2 class="panel-heading" id="panel-heading">Layers</h2>
       <div class="panel-tabs" role="tablist">
         <button class="panel-tab" role="tab" data-tab="layers" aria-selected="true" aria-controls="tab-layers" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>

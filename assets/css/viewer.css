@@ -30,6 +30,70 @@ html, body { touch-action: pan-x pan-y; }
 
 .app-body { position: relative; display: flex; min-height: 0; }
 
+/* ---------- the rail ---------- */
+
+/*
+ * Layers, Folders, Waypoints and Details, as big buttons down the left edge.
+ *
+ * The chrome's own navy, so it reads as one L with the header rather than as
+ * another panel. Wide screens only: on a phone the panel slides over the map
+ * and keeps its tabs, because a rail would take a fifth of the width for good.
+ *
+ * From 1024 rather than from the 821 where the panel becomes a column: a
+ * phone on its side is 844 to 932 wide, and the rail plus an open panel left
+ * it a map 434 pixels across - under half the screen, on the device most
+ * likely to be in a car mount. Between the two the panel keeps its menu
+ * button and tabs, as it did before the rail.
+ */
+.rail { display: none; }
+.panel-heading { display: none; }
+
+@media (min-width: 1024px) {
+  .rail {
+    display: flex; flex-direction: column; gap: 6px; flex: none;
+    /* The notch is at a side on a phone held sideways, which is wide enough
+       to get the rail - so the rail, not the map, takes that inset. */
+    width: calc(80px + var(--safe-left));
+    padding: 10px 8px calc(10px + var(--safe-bottom)) calc(8px + var(--safe-left));
+    background: var(--chrome); border-right: 1px solid var(--chrome-line);
+    z-index: 21; overflow-y: auto;
+  }
+  .rail-button {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    width: 100%; padding: 12px 2px 10px;
+    background: none; border: 0; border-radius: 12px;
+    font: inherit; font-size: .72rem; font-weight: 600; letter-spacing: .01em; line-height: 1.1;
+    color: var(--chrome-ink-2); cursor: pointer;
+    transition: background-color .12s ease, color .12s ease;
+  }
+  .rail-button svg { width: 26px; height: 26px; flex: none; }
+  .rail-button:hover { background: var(--chrome-hover); color: var(--chrome-ink); }
+  .rail-button:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+  .rail-button[aria-pressed="true"] { background: var(--chrome-hover); color: #fff; }
+  .rail-button[aria-pressed="true"] svg { color: #f0a17f; }
+  /* A bar at the rail's edge marks which one the panel is showing. */
+  .rail-button[aria-pressed="true"]::before {
+    content: ''; position: absolute; left: -8px; top: 12px; bottom: 12px;
+    width: 3px; border-radius: 0 3px 3px 0; background: var(--clay);
+  }
+
+  /* The rail is how the panel opens here, so the menu button and the tab
+     strip it duplicated go, and the panel says what it is showing instead.
+     Prefixed with .app because the plain rules for both come later in this
+     file, and a media query adds no weight of its own. */
+  .app .panel-toggle { display: none; }
+  .app .panel-tabs { display: none; }
+  .panel-heading {
+    display: block; flex: none;
+    margin: 0; padding: 14px 48px 12px 16px;
+    font-family: var(--font-serif); font-size: 1.15rem; font-weight: 600; color: var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+  /* No menu button to make room for. */
+  .app .map-search { left: 12px; }
+}
+
 /* ---------- side panel ---------- */
 
 .panel {
