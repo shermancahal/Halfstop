@@ -24,7 +24,8 @@ test('release notes: there are some, newest first', () => {
 test('release notes: each date says what its attribute says', () => {
   for (const [, value, text] of dates) {
     const date = new Date(`${value}T12:00:00Z`);
-    const said = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    // American style, as everything on Halfstop is: December 22, 2026.
+    const said = date.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     assert.equal(text.trim(), said, value);
   }
 });

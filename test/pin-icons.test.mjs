@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   PIN_ICONS, PIN_INK, iconForSymbol, pinColorFor, getPinIcon, DEFAULT_PIN_ICON,
-  searchPinIcons, pinIconGroups, GLYPH, pinIconSVG,
+  searchPinIcons, pinIconGroups, GLYPH, pinIconSVG, resolvePinIconId, isKnockout,
 } from '../assets/js/lib/pin-icons.js';
 
 /*
@@ -46,13 +46,36 @@ test('pins: the names Gaia and people use land on the right picture', () => {
     hospital: 'hospital', house: 'house', factory: 'industry', industry: 'industry',
     military: 'military', school: 'school', church: 'church', cemetery: 'cemetery',
     lighthouse: 'lighthouse', canal: 'canal', lock: 'canal', dam: 'dam',
-    railroad: 'railroad', train: 'train', road: 'road', tunnel: 'tunnel',
-    waterfall: 'waterfall', falls: 'waterfall', scenic: 'scenic', hiking: 'trailhead',
+    railroad: 'railroad', train: 'railroad', road: 'road', tunnel: 'tunnel',
+    waterfall: 'waterfall', falls: 'waterfall', scenic: 'viewpoint', hiking: 'trailhead',
     water: 'water', campground: 'tent',
   };
   for (const [name, id] of Object.entries(expect)) {
     assert.equal(iconForSymbol(name), id, `"${name}" should be ${id}`);
   }
+});
+
+/*
+ * On a pin the symbol is white on the pin's color, so the interface draws it
+ * in one color - currentColor, which the pin mark's CSS makes white - and the
+ * light detail that would vanish white-on-white is cut out instead.
+ */
+test('pins: the interface draws a symbol in one color, with light detail cut out', () => {
+  for (const icon of PIN_ICONS) {
+    const markup = pinIconSVG(icon.id);
+    const named = [...markup.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,6})"/g)].map((m) => m[1].toLowerCase());
+    // Only the mask's own black and white may be named; everything drawn is currentColor.
+    for (const colour of named) assert.ok(colour === '#000' || colour === '#fff', `${icon.id} names ${colour}`);
+  }
+  const bed = pinIconSVG('lodging');
+  assert.match(bed, /<mask id="pin-cut-\d+"/, 'the sheet on the bed is cut out');
+  assert.match(bed, /mask="url\(#pin-cut-\d+\)"/);
+  const charger = pinIconSVG('ev');
+  assert.match(charger, /<mask/, 'the bolt on the charger is cut out');
+  assert.notEqual(pinIconSVG('ev').match(/pin-cut-\d+/)[0], charger.match(/pin-cut-\d+/)[0], 'two copies never share a mask');
+  assert.ok(!pinIconSVG('house').includes('<mask'), 'a symbol with nothing to cut out has no mask');
+  assert.ok(isKnockout(GLYPH.shell) && isKnockout(GLYPH.spark) && isKnockout(GLYPH.white));
+  assert.ok(!isKnockout(GLYPH.ember) && !isKnockout(GLYPH.wood) && !isKnockout(null));
 });
 
 test('pins: an emoji Gaia wrote resolves, and an unknown one resolves to nothing', () => {
@@ -68,7 +91,8 @@ test('pins: an emoji Gaia wrote resolves, and an unknown one resolves to nothing
  */
 test('pins: the ring is the pin\'s own colour, else ink', () => {
   assert.equal(pinColorFor({ icon: 'tower' }), PIN_INK);
-  assert.equal(pinColorFor({ icon: 'tower', color: '#2D3FC7' }), '#2D3FC7', 'an imported colour stands');
+  assert.equal(pinColorFor({ icon: 'tower', color: '#2b52a3' }), '#2b52a3', 'a palette color stands');
+  assert.equal(pinColorFor({ icon: 'tower', color: '#2D3FC7' }), '#2b52a3', 'an older blue is drawn as the palette blue');
   assert.equal(pinColorFor({}), PIN_INK);
   assert.equal(pinColorFor(null), PIN_INK);
   assert.equal(getPinIcon('no-such-icon').id, DEFAULT_PIN_ICON);
@@ -81,13 +105,13 @@ test('pins: the ring is the pin\'s own colour, else ink', () => {
  */
 test('pins: the park signs are in the picker, prefixed and on their grid', () => {
   const signs = PIN_ICONS.filter((icon) => icon.sign);
-  assert.ok(signs.length >= 15, `${signs.length} park signs`);
+  assert.ok(signs.length >= 10, `${signs.length} park signs`);
   for (const icon of signs) {
     assert.match(icon.id, /^nps-[a-z0-9-]+$/);
     assert.equal(icon.grid, 22);
     assert.ok(icon.f.length > 0, `${icon.id} has no fills`);
   }
-  for (const wanted of ['nps-post-office', 'nps-golfing', 'nps-visitor-center', 'nps-fish-ladder', 'nps-towing', 'nps-amphitheater']) {
+  for (const wanted of ['nps-post-office', 'nps-golfing', 'nps-library', 'nps-tidepooling', 'nps-snowmobile-trail', 'nps-amphitheater']) {
     assert.ok(signs.some((icon) => icon.id === wanted), `${wanted} missing`);
   }
 });
@@ -104,10 +128,9 @@ test('pins: park signs are filed under the same headings as the drawn set', () =
 
   const groupOf = (id) => PIN_ICONS.find((icon) => icon.id === id)?.group;
   assert.equal(groupOf('nps-golfing'), 'Recreation');
-  assert.equal(groupOf('nps-ice-skating'), 'Recreation');
-  assert.equal(groupOf('nps-fish-ladder'), 'Water', 'a fish ladder is water, wherever the picture came from');
+  assert.equal(groupOf('nps-snowmobile-trail'), 'Recreation');
+  assert.equal(groupOf('nps-tidepooling'), 'Water', 'tidepools are water, wherever the picture came from');
   assert.equal(groupOf('waterfall'), 'Water');
-  assert.equal(groupOf('nps-towing'), 'Ways');
 
   // And nothing is left in a heading of its own by accident.
   for (const [name, icons] of groups) assert.ok(icons.length >= 3, `${name} holds only ${icons.length}`);
@@ -181,13 +204,13 @@ test('pins: a coloured path draws in its colour, and the rest stay ink', () => {
 
   // The illustrated glyphs are filled shapes; the coloured line ones are
   // strokes. Either way the colour has to reach the markup.
-  const fire = pinIconSVG('campfire');
+  const fire = pinIconSVG('campfire', { colors: true });
   assert.ok(fire.includes(GLYPH.flame), 'the flame is drawn in flame');
   assert.ok(fire.includes(GLYPH.wood), 'the logs are drawn in wood');
-  assert.ok(pinIconSVG('hazard').includes(GLYPH.warn), 'a coloured stroke keeps its colour too');
+  assert.ok(pinIconSVG('hazard', { colors: true }).includes(GLYPH.warn), 'a coloured stroke keeps its colour too');
   // An uncoloured glyph is untouched: no colour named at all, so it inherits
   // whatever the surrounding text colour is.
-  const house = pinIconSVG('house');
+  const house = pinIconSVG('house', { colors: true });
   assert.ok(!house.includes('stroke="#') && !house.includes('fill="#'), 'an ink glyph names no colour');
 });
 
@@ -222,10 +245,10 @@ test('pins: an illustrated symbol is filled shapes, all in the palette', () => {
  */
 const DRAWN = ['tower', 'waterfall', 'forest', 'cabin', 'tent', 'campfire', 'camper',
   'picnic', 'lodging', 'water', 'spring', 'ford', 'fishing', 'covered-bridge', 'peak', 'wildlife',
-  'boat', 'paddle', 'swimming', 'geyser', 'bicycle', 'horse', 'climbing', 'stars', 'museum',
-  'monument', 'rockfall', 'marina', 'ferry', 'bear', 'bird', 'flower', 'food', 'phone',
-  'wifi', 'airport', 'train', 'construction', 'beach', 'shipwreck', 'ski', 'playground',
-  'barn', 'cannon', 'bus', 'ev', 'rr-crossing'];
+  'paddle', 'swimming', 'geyser', 'bicycle', 'horse', 'climbing', 'stars', 'museum',
+  'monument', 'marina', 'ferry', 'bird', 'flower', 'food', 'phone',
+  'wifi', 'airport', 'beach', 'shipwreck', 'ski', 'playground',
+  'barn', 'cannon', 'bus', 'ev'];
 
 test('pins: a drawn symbol is one colour with its detail cut out', () => {
   const SHADED = [['wood', 'woodDark'], ['leaf', 'leafDark'], ['water', 'waterDeep'],
@@ -245,4 +268,36 @@ test('pins: a drawn symbol is one colour with its detail cut out', () => {
     // A cut-out needs the rule that makes holes holes.
     assert.ok(icon.f[0][0].includes('M'), `${id} has no path`);
   }
+});
+
+/*
+ * Merging an icon must never strand a saved pin.
+ *
+ * Pins are stored with the id of their icon, so every id that has ever been
+ * retired - straight away or through an icon that was itself retired later -
+ * has to end on an icon that is still in the picker. And the names an import
+ * carries have to land on one too, or a file from Gaia arrives as plain dots.
+ */
+test('pins: every retired icon leads to one still in the picker', () => {
+  const live = new Set(PIN_ICONS.map((icon) => icon.id));
+  const retired = ['marker', 'scenic', 'boat', 'train', 'rr-crossing', 'bear', 'construction',
+    'rockfall', 'obstacle', 'steep', 'nps-rattlesnakes', 'nps-visitor-center', 'nps-entrance-station',
+    'nps-fishing-pier', 'nps-fish-hatchery', 'nps-fish-ladder', 'nps-sledding', 'nps-ice-skating',
+    'nps-towing', 'nps-boat-launch', 'nps-rr-xing', 'nps-bear-viewing', 'nps-construction',
+    'nps-falling-rocks', 'nps-rail-station'];
+  for (const id of retired) {
+    assert.ok(!live.has(id), `${id} is still in the picker`);
+    assert.ok(live.has(resolvePinIconId(id)), `${id} resolves to ${resolvePinIconId(id)}, which is not in the picker`);
+    assert.equal(getPinIcon(id).id, resolvePinIconId(id));
+  }
+  assert.equal(resolvePinIconId('boat'), 'marina');
+  assert.equal(resolvePinIconId('nps-boat-launch'), 'marina', 'a sign retired into a retired icon follows it');
+  assert.equal(resolvePinIconId('bear'), 'wildlife');
+  assert.equal(resolvePinIconId('steep'), 'hazard');
+  for (const name of ['Boat Ramp', 'Train Station', 'Railroad Crossing', 'Falling Rocks', 'Road Work',
+    'Bear', 'Crosshair', 'Scenic View', 'Fishing Pier', 'Towing']) {
+    const id = iconForSymbol(name);
+    assert.ok(id && live.has(id), `"${name}" lands on ${id}`);
+  }
+  assert.ok(live.has(iconForSymbol('emoji-\u{1F304}')), 'the sunrise emoji lands on a live icon');
 });

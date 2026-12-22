@@ -1052,7 +1052,7 @@ export const OVERLAYS = [
         },
         {
           layer: 'National_Defense_Airspace_TFR_Areas',
-          use: 'National defence area',
+          use: 'National defense area',
           nameField: 'NAME',
           tag: { severity: 'No fly' },
         },
@@ -2817,10 +2817,14 @@ export const LAND_LOOKUPS = [
   },
 ];
 
-/** Colour ramp for tracks that carry no colour of their own. */
+/**
+ * Colors for open files that carry none of their own, one file after another.
+ * Taken from the pin palette (lib/palette.js) so a file's pins carry a white
+ * symbol like every other pin, and ordered so neighbors differ in hue.
+ */
 export const TRACK_COLORS = [
-  '#c2410c', '#1d4ed8', '#15803d', '#a21caf', '#0f766e',
-  '#b45309', '#4338ca', '#be123c', '#3f6212', '#0369a1',
+  '#a8321e', '#2b52a3', '#21573a', '#713f80', '#16706f',
+  '#a3541e', '#922a52', '#4f7a24', '#8f6a0c', '#6e4a2c',
 ];
 
 export default {

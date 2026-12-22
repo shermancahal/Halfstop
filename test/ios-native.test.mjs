@@ -68,6 +68,17 @@ test('ios: running it again adds nothing, and a string somebody set is kept', ()
   assert.equal(text.match(/NSCameraUsageDescription/g).length, 1);
 });
 
+test('ios: wording this tool wrote before is brought up to date, once', () => {
+  const old = TEMPLATE.replace('</dict>\n</plist>',
+    '\t<key>NSLocationWhenInUseUsageDescription</key>\n\t<string>Shows where you are on the map and centres it on your position.</string>\n</dict>\n</plist>');
+  const { text, added } = withIosPlist(old, { scheme: APP_SCHEME });
+  assert.ok(added.includes('NSLocationWhenInUseUsageDescription'));
+  assert.ok(text.includes(IOS_USAGE.NSLocationWhenInUseUsageDescription));
+  assert.ok(!text.includes('centres'), 'American English, as the rest of the app');
+  assert.equal(text.match(/NSLocationWhenInUseUsageDescription/g).length, 1);
+  assert.ok(!withIosPlist(text, { scheme: APP_SCHEME }).added.includes('NSLocationWhenInUseUsageDescription'));
+});
+
 test('ios: URL types somebody else wrote are reported, not merged into', () => {
   const other = TEMPLATE.replace('</dict>\n</plist>',
     '\t<key>CFBundleURLTypes</key>\n\t<array><dict><key>CFBundleURLSchemes</key><array><string>other</string></array></dict></array>\n</dict>\n</plist>');

@@ -20,7 +20,8 @@
  * app as intended.
  */
 
-import { DEFAULT_PIN_ICON, pinColorFor, iconForPin } from './pin-icons.js';
+import { DEFAULT_PIN_ICON, pinColorFor, iconForPin, resolvePinIconId } from './pin-icons.js';
+import { PALETTE_COLORS as FOLDER_COLORS, nearestColor, shownColor } from './palette.js';
 import { simplify } from './geo.js';
 
 export const STORAGE_KEY = 'ab-maps-folders-v1';
@@ -39,91 +40,15 @@ const VAULT_DB = 'ab-maps-folders';
 const VAULT_STORE = 'state';
 const NAME_LIMIT = 80;
 
-/**
- * The colours a folder or a pin can wear.
- *
- * Eighteen, bold, and spread around the wheel, because the whole point of
- * colouring a pin is to tell it apart from the one beside it at a glance on a
- * busy map. Muted variations of one hue would be a palette that looks
- * considered and works badly.
- *
- * Six of them are GaiaGPS's own, to the exact hex: its red, yellow, green,
- * sky, blue and brown. That is not deference to another app - it is so that a
- * pin imported from Gaia lands on a swatch rather than beside one, and opening
- * it shows the colour it has rather than nothing selected.
+/*
+ * The colors a folder or a pin can wear live in palette.js, shared with the
+ * pin drawing code; they are re-exported under the names this module has
+ * always given them, so callers did not have to change when the palette did.
  */
-export const FOLDER_COLORS = [
-  '#f42410', '#b4441f', '#e8590c', '#f59f00', '#ffef00', '#94c11f',
-  '#4abd32', '#15803d', '#0f766e', '#0479ff', '#0369a1', '#2d3fc7',
-  '#06b6d4', '#7e22ce', '#a21caf', '#9f1239', '#ec4899', '#784d3e',
-];
-
-/**
- * What to call each of them.
- *
- * A table needs a word for a colour: a row of eighteen identical circles is
- * not a menu anybody can use, and "#9f1239" is not a word. These are the
- * ordinary names, not paint-chart names - somebody looking for the red one
- * should find "Red".
- */
-export const COLOR_NAMES = {
-  '#f42410': 'Red',
-  '#b4441f': 'Rust',
-  '#e8590c': 'Orange',
-  '#f59f00': 'Amber',
-  '#ffef00': 'Yellow',
-  '#94c11f': 'Lime',
-  '#4abd32': 'Green',
-  '#15803d': 'Forest',
-  '#0f766e': 'Teal',
-  '#0479ff': 'Sky',
-  '#0369a1': 'Deep blue',
-  '#2d3fc7': 'Blue',
-  '#06b6d4': 'Cyan',
-  '#7e22ce': 'Purple',
-  '#a21caf': 'Magenta',
-  '#9f1239': 'Deep rose',
-  '#ec4899': 'Pink',
-  '#784d3e': 'Brown',
-};
-
-/** How far apart two colours are, as a plain squared distance in RGB. */
-const colorGap = (a, b) => ((a >> 16) - (b >> 16)) ** 2
-  + (((a >> 8) & 255) - ((b >> 8) & 255)) ** 2
-  + ((a & 255) - (b & 255)) ** 2;
-
-/** "#abc" and "#aabbcc" alike, as a number, or null if it is neither. */
-export function readColor(value) {
-  const hex = String(value ?? '').trim().replace(/^#/, '');
-  const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex;
-  return /^[0-9a-f]{6}$/i.test(full) ? parseInt(full, 16) : null;
-}
-
-/**
- * The palette colour closest to the one given, or null for a colour this
- * cannot read.
- *
- * Squared RGB distance, which is not how eyes work - but the palette is
- * eighteen colours far apart from each other, and for "which of these
- * eighteen is that Gaia brown" it lands on the answer a person would pick.
- * Somewhere it would matter, this would need to be Lab.
- */
-export function nearestColor(value, palette = FOLDER_COLORS) {
-  const target = readColor(value);
-  if (target === null) return null;
-  let best = null;
-  for (const entry of palette) {
-    const gap = colorGap(target, readColor(entry));
-    if (!best || gap < best.gap) best = { entry, gap };
-  }
-  return best ? best.entry : null;
-}
-
-/** Whether a colour is one of the palette's, however it was spelled. */
-export function inPalette(value, palette = FOLDER_COLORS) {
-  const target = readColor(value);
-  return target !== null && palette.some((entry) => readColor(entry) === target);
-}
+export {
+  PALETTE_COLORS as FOLDER_COLORS, PALETTE_NAMES as COLOR_NAMES,
+  readColor, nearestColor, inPalette, shownColor,
+} from './palette.js';
 
 /** Monotonic id generator; the counter keeps ids unique within a millisecond. */
 let idCounter = 0;
@@ -1448,11 +1373,14 @@ export class FolderStore {
             ...item.feature.properties,
             folderId: folder.id,
             folderName: folder.name,
-            folderColor: folder.color,
+            // Drawn in the palette color nearest the one stored, so a folder
+            // colored before the palette changed wears its new equivalent.
+            folderColor: shownColor(folder.color, folder.color),
             itemId: item.id,
             // Per-item overrides win; otherwise inherit the folder's styling.
             pinColor: pinColorFor(item.feature.properties),
-            pinIcon: item.feature.properties.icon || DEFAULT_PIN_ICON,
+            // A symbol since merged into another is drawn as that one.
+            pinIcon: resolvePinIconId(item.feature.properties.icon || DEFAULT_PIN_ICON),
           },
         });
       }

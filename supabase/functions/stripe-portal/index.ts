@@ -120,14 +120,14 @@ Deno.serve(async (req: Request) => {
 
   if (held?.source === 'appstore') {
     return reply(409, {
-      error: 'This subscription is through the App Store, so it is cancelled there: '
+      error: 'This subscription is through the App Store, so it is canceled there: '
         + 'Settings, your name, Subscriptions on an iPhone or iPad.',
       where: 'appstore',
     });
   }
   if (held?.source === 'play') {
     return reply(409, {
-      error: 'This subscription is through Google Play, so it is cancelled there: '
+      error: 'This subscription is through Google Play, so it is canceled there: '
         + 'Play Store, your profile picture, Payments and subscriptions.',
       where: 'play',
     });

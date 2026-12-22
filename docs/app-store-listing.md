@@ -21,13 +21,13 @@ Two things App Review checks in the app itself. Both are built; each has
 console steps that have to be done before it works.
 
 - **Sign in with Apple** (guideline 4.8), required because the app offers
-  Continue with Google. The App ID has Sign in with Apple ticked, and Supabase's
+  Continue with Google. The App ID has Sign in with Apple checked, and Supabase's
   Apple provider is on with `com.halfstop.app` in Client IDs. Section 2 of
   [app-auth.md](app-auth.md).
 - **Buying Premium in the app** (guidelines 3.1.1, 3.1.2 and 3.1.3(b)). The
   Paid Apps agreement, the two subscriptions, the In-App Purchase key in
   Supabase and the server notifications: the App Store section of
-  [payments.md](payments.md). Tick both subscriptions on the version page
+  [payments.md](payments.md). Check both subscriptions on the version page
   before submitting.
 
 Try both on a TestFlight build first: sign in with Apple, then buy a month
@@ -107,7 +107,7 @@ an account, and an account is optional.
 | User Content → **Other User Content** | Yes | Folder names, pin names and notes, and who a folder is shared with |
 | Search History → **Search History** | **No** | What is typed into the search box goes to komoot's Photon, and on Premium to Mapbox, to find the place. It is sent with no account id, and we keep none of it. But they are not ours to make promises for, so it is declared, not linked |
 
-**Not collected.** Leave these unticked:
+**Not collected.** Leave these unchecked:
 
 - Coarse Location: the phone's own position never leaves it.
 - Customer Support: support is by email, outside the app.
@@ -197,11 +197,11 @@ Premium pays for the features that cost us money each time someone uses them:
 • Photographs on a waypoint, synced between your devices
 • State-level detail maps and extra basemaps
 
-Premium is $4.99 a month or $49 a year in the US, as an auto-renewing subscription. Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the current period, and renewal is charged within the 24 hours before the period ends. Manage or cancel it in your Apple Account settings.
+Premium is $4.99 a month or $49 a year in the US, as an auto-renewing subscription. Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically unless it is canceled at least 24 hours before the end of the current period, and renewal is charged within the 24 hours before the period ends. Manage or cancel it in your Apple Account settings.
 
 No ads, no analytics, no tracking.
 
-Maps are for planning. Carry a paper map where it matters, and use your own judgement in front of the actual ground.
+Maps are for planning. Carry a paper map where it matters, and use your own judgment in front of the actual ground.
 
 Terms of use: https://app.halfstop.app/terms.html
 Privacy policy: https://app.halfstop.app/privacy.html
@@ -250,7 +250,7 @@ To sign in with the review account: tap the gear at the top of the screen, then 
 
 Premium is sold in the app as an auto-renewing subscription, monthly or yearly, through the App Store. To see the purchase, sign out, create a new account with any email address (or Sign in with Apple), then tap the gear and Account: the plan, its two prices, the renewal terms, Restore purchases, and the terms of use and privacy policy are on that page.
 
-Location is used only to centre the map on the user and to measure the distance and bearing to a pin. It is not sent to us or stored anywhere.
+Location is used only to center the map on the user and to measure the distance and bearing to a pin. It is not sent to us or stored anywhere.
 
 To delete an account: gear, then Account, then "Read what it removes and close the account", then the Delete button at the end of that answer. The same button is in Help, under "Closing your account".
 ```

@@ -18,7 +18,8 @@ import { shareableURL } from './share.js';
  * The link mark, drawn here rather than borrowed from lib/icons.js. That file
  * is fetched without a version stamp, and a browser holding the previous build
  * of it would hand this an icon that does not exist yet - a link that says
- * "undefined". One path, owned by the one thing that draws it.
+ * "undefined". It is the same drawing as `icons.link`, and test/icons.test.mjs
+ * keeps it that way.
  */
 const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
   + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'

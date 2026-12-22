@@ -74,7 +74,7 @@ $4.99 a month or $49 a year in the US, through Google Play. There is a free mont
 
 No ads, no analytics, no tracking.
 
-Maps are for planning. Carry a paper map where it matters, and use your own judgement in front of the actual ground.
+Maps are for planning. Carry a paper map where it matters, and use your own judgment in front of the actual ground.
 ```
 
 **Graphics**
@@ -217,10 +217,10 @@ account, and an account is optional):
 | Location → **Precise location** | App functionality | The coordinates of saved pins, synced to the account. They are places the user chose rather than where the device is, but the privacy policy already treats them as personal location data, and declaring more than the minimum is the safe side of this form |
 | Financial info → **Purchase history** | App functionality | Whether the account has Premium, from where, until when |
 | App activity → **Other user-generated content** | App functionality | Folder names, pin names and notes, and who a folder is shared with |
-| Photos and videos → **Photos** | App functionality | With Premium, the photographs on a user's pins, uploaded so their other devices and the people a folder is shared with can see them (22 October 2026 on) |
+| Photos and videos → **Photos** | App functionality | With Premium, the photographs on a user's pins, uploaded so their other devices and the people a folder is shared with can see them (October 22, 2026 on) |
 | App activity → **In-app search history** | App functionality | What is typed into the search box goes to komoot's Photon, and on Premium to Mapbox as well, to find the place. We keep none of it, but they are not ours to promise that for, so it is not marked ephemeral. The privacy policy names both, and the form should not say less than the policy |
 
-**Not collected** - leave these unticked: videos, files and docs (read on the device), app
+**Not collected** - leave these unchecked: videos, files and docs (read on the device), app
 activity and interactions (other than search, above), web browsing, app info and performance (no crash or
 analytics SDK), device or other IDs, contacts, calendar, messages, audio,
 health, fitness.
@@ -247,6 +247,6 @@ reinstalling the app.
 Google requires personal developer accounts created since November 2023 to
 run a **closed test with at least 12 testers, opted in, for 14 days in a row**
 before production access can even be applied for. An account registered as an
-organisation - Halfstop, LLC, with a D-U-N-S number - is exempt. Play Console's
+organization - Halfstop, LLC, with a D-U-N-S number - is exempt. Play Console's
 Dashboard says which applies; if it is the closed test, start it as early as
 possible, because the 14 days only begin once twelve people are in.

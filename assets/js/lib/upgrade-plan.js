@@ -206,7 +206,7 @@ function appStoreTerms(account, toast) {
   return el('div', { class: 'plan-store-terms' }, [
     el('p', {
       class: 'hint', style: 'margin:8px 0 0',
-      text: 'Premium renews automatically, monthly or yearly, until it is cancelled in your Apple Account '
+      text: 'Premium renews automatically, monthly or yearly, until it is canceled in your Apple Account '
         + 'settings at least 24 hours before the end of the current period. Payment is charged to your '
         + 'Apple Account when you confirm the purchase.',
     }),
@@ -456,7 +456,7 @@ export function upgradePlanBlock(plan, { account, toast }) {
          */
         text: playing
           ? 'Test mode. Billing is not live: this is here because you run Halfstop. Google Play charges '
-            + 'nothing only for accounts listed as licence testers in Play Console.'
+            + 'nothing only for accounts listed as license testers in Play Console.'
           : appStore
             ? 'Test mode. Billing is not live: this is here because you run Halfstop. Builds from Xcode '
               + 'and TestFlight buy from Apple\'s sandbox, which charges nothing.'

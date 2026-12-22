@@ -101,6 +101,7 @@
 <link rel="modulepreload" href="assets/js/lib/photos.js">
 <link rel="modulepreload" href="assets/js/lib/photo-encode.js">
 <link rel="modulepreload" href="assets/js/lib/pin-icons.js">
+<link rel="modulepreload" href="assets/js/lib/palette.js">
 <link rel="modulepreload" href="assets/js/lib/play-billing.js">
 <link rel="modulepreload" href="assets/js/lib/appstore-billing.js">
 <link rel="modulepreload" href="assets/js/lib/place.js">
@@ -144,7 +145,7 @@
       </a>
       <nav class="nav nav-icons">
         <a href="./" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7 9 7"/><path d="M5.5 9.4V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.4"/><path d="M9.5 21v-6h5v6"/></svg></a>
-        <a href="map.html" class="is-active" title="Map" aria-label="Map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-6 3v15l6-3 6 3 6-3V3l-6 3Z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></a>
+        <a href="map.html" class="is-active" title="Map" aria-label="Map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-6 3v15l6-3 6 3 6-3V3l-6 3-6-3Z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></a>
         <a href="faq.html" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.5-2.5 2.5"/><path d="M12 17h.01"/></svg></a>
       </nav>
       <div class="settings-menu" id="settings-menu">
@@ -213,7 +214,7 @@
         <span>Waypoints</span>
       </button>
       <button class="rail-button" type="button" data-tab="details" aria-controls="panel" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 16.5v-5"/><path d="M12 8h.01"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
         <span>Details</span>
       </button>
     </nav>
@@ -228,7 +229,7 @@
         its label and its wiring are the same either way.
       -->
       <button class="panel-close" id="panel-close" type="button" aria-label="Close the panel">
-        <svg class="panel-close-dismiss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        <svg class="panel-close-dismiss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         <svg class="panel-close-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
       </button>
       <!--
@@ -259,7 +260,7 @@
           Waypoints
         </button>
         <button class="panel-tab" role="tab" data-tab="details" aria-selected="false" aria-controls="tab-details" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 16.5v-5"/><path d="M12 8h.01"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
           Details
         </button>
       </div>
@@ -385,7 +386,7 @@
       -->
       <div class="map-search" id="map-search">
         <label class="visually-hidden" for="place-search">Search for a place</label>
-        <svg class="map-search-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
+        <svg class="map-search-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
         <input type="search" id="place-search" placeholder="Search towns, parks, campgrounds…" autocomplete="off" enterkeyhint="search">
         <div class="map-search-results" id="place-results" role="listbox" hidden></div>
       </div>

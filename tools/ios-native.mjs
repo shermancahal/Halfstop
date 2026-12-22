@@ -40,9 +40,18 @@ import { GROUND } from './android-icons.mjs';
  * vague purpose string, and so, more often, does the person reading it.
  */
 export const IOS_USAGE = {
-  NSLocationWhenInUseUsageDescription: 'Shows where you are on the map and centres it on your position.',
+  NSLocationWhenInUseUsageDescription: 'Shows where you are on the map and centers it on your position.',
   NSCameraUsageDescription: 'Takes a photo to keep with a place you have saved.',
   NSPhotoLibraryAddUsageDescription: 'Saves a map snapshot to your photo library.',
+};
+
+/*
+ * What this tool wrote before, word for word. A plist still holding one of
+ * these has our old wording rather than somebody's own, so it is brought up
+ * to date; anything else in the key was typed by a person and is kept.
+ */
+const EARLIER_USAGE = {
+  NSLocationWhenInUseUsageDescription: ['Shows where you are on the map and centres it on your position.'],
 };
 
 const escapeXml = (text) => String(text)
@@ -90,7 +99,15 @@ export function withIosPlist(plist, { scheme, usage = IOS_USAGE } = {}) {
   }
 
   for (const [key, purpose] of Object.entries(usage)) {
-    if (text.includes(`<key>${key}</key>`)) continue;
+    if (text.includes(`<key>${key}</key>`)) {
+      for (const earlier of EARLIER_USAGE[key] || []) {
+        const was = `<key>${key}</key>\n\t<string>${escapeXml(earlier)}</string>`;
+        if (!text.includes(was)) continue;
+        text = text.replace(was, `<key>${key}</key>\n\t<string>${escapeXml(purpose)}</string>`);
+        added.push(key);
+      }
+      continue;
+    }
     text = insertAtEnd(text, `\t<key>${key}</key>\n\t<string>${escapeXml(purpose)}</string>`);
     added.push(key);
   }

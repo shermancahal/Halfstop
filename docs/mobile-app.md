@@ -189,7 +189,7 @@ if the native project declares why.
 
 ```xml
 <key>NSLocationWhenInUseUsageDescription</key>
-<string>Shows where you are on the map and centres it on your position.</string>
+<string>Shows where you are on the map and centers it on your position.</string>
 <key>NSCameraUsageDescription</key>
 <string>Takes a photo to keep with a place you have saved.</string>
 <key>NSPhotoLibraryAddUsageDescription</key>

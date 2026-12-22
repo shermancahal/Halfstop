@@ -12,7 +12,7 @@
  */
 import { haversine } from './geo.js';
 import { DEFAULT_PIN_ICON, getPinIcon } from './pin-icons.js';
-import { FOLDER_COLORS, readColor } from './folders.js';
+import { FOLDER_COLORS, shownColor } from './folders.js';
 
 /** The choices, in the order the menu offers them. */
 export const WAYPOINT_SORTS = [
@@ -52,7 +52,8 @@ const nameOf = (row) => row.item?.feature?.properties?.name || '';
 const symbolOf = (row) => getPinIcon(row.item?.feature?.properties?.icon || DEFAULT_PIN_ICON)?.name || '';
 const colorRank = (row) => {
   const color = row.item?.feature?.properties?.color;
-  return color ? FOLDER_COLORS.findIndex((hex) => readColor(hex) === readColor(color)) : -1;
+  // Ranked as drawn, so a color from before the palette changed sorts with its palette color.
+  return color ? FOLDER_COLORS.indexOf(shownColor(color)) : -1;
 };
 const positionOf = (row) => {
   const coordinates = row.item?.feature?.geometry?.coordinates;

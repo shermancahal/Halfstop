@@ -26,7 +26,7 @@ export const SEEN_BUILD_KEY = 'halfstop-seen-build';
 export const RECHECK_MS = 10 * 60 * 1000;
 
 const CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-  + 'stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  + 'stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
 function localStore() {
   try {

@@ -100,7 +100,7 @@ export function readEvent(event, { now = Date.now() } = {}) {
   const externalRef = String(object.id || '');
 
   if (type === 'customer.subscription.deleted') {
-    return { action: 'end', userId, externalRef, why: 'the subscription was cancelled' };
+    return { action: 'end', userId, externalRef, why: 'the subscription was canceled' };
   }
 
   const status = String(object.status || '');

@@ -32,11 +32,12 @@ import { WAYPOINT_SORTS, sortWaypoints, readSort } from './lib/waypoint-sort.js'
 import { fogOutlook, nightHours, fogName, fogNote, fogBand } from './lib/fog.js';
 import { icons } from './lib/icons.js';
 import {
-  FolderStore, FOLDER_COLORS, COLOR_NAMES, readColor, inPalette, readTrip, tripStanding, localDay,
+  FolderStore, FOLDER_COLORS, COLOR_NAMES, readColor, shownColor, readTrip, tripStanding, localDay,
   isUnfiled, unfiledFirst, UNFILED_NAME, folderTree, treeLabel,
 } from './lib/folders.js';
 import {
   PIN_ICONS, DEFAULT_PIN_ICON, pinIconGroups, pinIconSVG, pinImageId, registerPinImages, rasterizePinIcon, pinColorFor, searchPinIcons, getPinIcon,
+  PIN_INK, resolvePinIconId,
 } from './lib/pin-icons.js';
 import { toGPX } from './lib/gpx-write.js';
 import {
@@ -589,7 +590,6 @@ function pinLinkButton(props, { className = 'button button-ghost button-small' }
 
 const PIN_DISC_RADIUS = ['interpolate', ['linear'], ['zoom'], 8, 6.5, 10, 8.5, 14, 14, 17, 17];
 const PIN_HALO_RADIUS = ['interpolate', ['linear'], ['zoom'], 8, 8.5, 10, 10.5, 14, 16, 17, 19];
-const PIN_RING_WIDTH = ['interpolate', ['linear'], ['zoom'], 8, 2, 10, 2.4, 14, 3, 17, 3.4];
 const PIN_ICON_SIZE = ['interpolate', ['linear'], ['zoom'], 8, 0.42, 10, 0.54, 14, 0.89, 17, 1.08];
 
 const FOLDER_LAYERS = [
@@ -925,7 +925,7 @@ async function main() {
       group.append(el('button', {
         class: 'map-tool', type: 'button',
         title: 'Drop a pin at the center of the map',
-        'aria-label': 'Drop a pin at the centre of the map',
+        'aria-label': 'Drop a pin at the center of the map',
         html: icons.pin,
         onclick: () => {
           const centre = state.map.getCenter();
@@ -6468,7 +6468,7 @@ function regionRow(region, kind) {
       }),
       el('button', {
         class: 'icon-button', type: 'button', title: 'Show this region',
-        html: icons.target,
+        html: icons.crosshair,
         onclick: () => {
           const { west, south, east, north } = region.bounds;
           state.map.fitBounds([[west, south], [east, north]], { padding: 40, duration: 600 });
@@ -6834,7 +6834,7 @@ function layerRow({ entry, selected, control, preview = false }) {
     ? el('button', {
       class: 'layer-info', type: 'button', 'aria-haspopup': 'dialog',
       'aria-label': `About ${entry.name}`,
-      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 16.5v-5"/><path d="M12 8h.01"/></svg>',
+      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
       onclick: () => openLayerInfo(entry, { locked, needs }),
     })
     : null;
@@ -7914,10 +7914,20 @@ function addAppLayers() {
  * changed nothing. Areas stay, because filing does not take them.
  */
 function documentData(entry) {
-  if (!entry.filed) return entry.doc.geojson;
+  const features = entry.filed
+    ? entry.doc.geojson.features.filter((feature) => !FILED_KINDS.has(feature.properties?.kind))
+    : entry.doc.geojson.features;
+  /*
+   * A file's own colors can be anything - a pale yellow from a KML, a pastel
+   * from some other app - and a white symbol on those disappears. Each point
+   * carries the palette color nearest its own for the map to draw; the file's
+   * data is copied for this, not changed, so exporting it gives back what came in.
+   */
   return {
     type: 'FeatureCollection',
-    features: entry.doc.geojson.features.filter((feature) => !FILED_KINDS.has(feature.properties?.kind)),
+    features: features.map((feature) => (feature.geometry?.type === 'Point' && feature.properties?.color
+      ? { ...feature, properties: { ...feature.properties, pinColor: shownColor(feature.properties.color) } }
+      : feature)),
   };
 }
 
@@ -8001,9 +8011,8 @@ function addDocumentLayers(entry) {
       id: point, type: 'circle', source: sourceId, filter: IS_POINT,
       paint: {
         'circle-radius': PIN_DISC_RADIUS,
-        'circle-color': '#ffffff',
-        'circle-stroke-color': color,
-        'circle-stroke-width': PIN_RING_WIDTH,
+        'circle-color': ['coalesce', ['get', 'pinColor'], shownColor(entry.color, PIN_INK)],
+        'circle-stroke-width': 0,
       },
     });
     bindFeatureInteractions(point);
@@ -8311,7 +8320,7 @@ function showDropPin(position, { name = '' } = {}) {
     oninput: () => paintSymbolList(),
   });
   const symbolChoice = (choice) => el('button', {
-    class: `drop-pin-symbol-choice${choice.id === feature.properties.icon ? ' is-on' : ''}`,
+    class: `drop-pin-symbol-choice${choice.id === resolvePinIconId(feature.properties.icon) ? ' is-on' : ''}`,
     type: 'button', title: choice.name, 'aria-label': choice.name,
     html: pinIconSVG(choice.id, { size: 19 }),
     onclick: (event) => {
@@ -9320,17 +9329,18 @@ function openPopupEditor(host, props, popup) {
   });
   description.value = live.description || '';
 
-  let icon = live.icon || DEFAULT_PIN_ICON;
-  let colour = live.color || folder.color;
+  let icon = resolvePinIconId(live.icon || DEFAULT_PIN_ICON);
+  // The palette color the pin is drawn in, which saving writes back: how a
+  // color from before the palette changed becomes one of its colors.
+  let colour = shownColor(live.color || folder.color, PIN_INK);
 
-  // As above: the pin's own colour first when the palette does not hold it,
-  // and matched as a colour rather than as a string, so Gaia's capitals count.
-  const popupColors = inPalette(colour) ? [...FOLDER_COLORS] : [colour, ...FOLDER_COLORS];
+  // Matched as a color rather than as a string, so capitals count.
+  const popupColors = [...FOLDER_COLORS];
   const swatches = el('div', { class: 'popup-edit-colours' }, popupColors.map((value) => {
     const button = el('button', {
       class: `popup-swatch${readColor(value) === readColor(colour) ? ' is-on' : ''}`,
       type: 'button', style: `background:${value}`,
-      'aria-label': `Color ${value}`,
+      'aria-label': COLOR_NAMES[value] || `Color ${value}`, title: COLOR_NAMES[value] || value,
       onclick: () => {
         colour = value;
         for (const node of swatches.children) node.classList.toggle('is-on', node === button);
@@ -10156,7 +10166,7 @@ function renderMapsTab() {
         }),
         el('button', {
           class: 'icon-button', title: 'Zoom to this map', 'aria-label': `Zoom to ${entry.name}`,
-          html: icons.target, onclick: () => fitTo(entry.doc.bbox),
+          html: icons.crosshair, onclick: () => fitTo(entry.doc.bbox),
         }),
         el('button', {
           class: 'icon-button', title: 'Remove', 'aria-label': `Remove ${entry.name}`,
@@ -10495,7 +10505,7 @@ function renderPinDetails(folder, item) {
     ]),
     props.description ? linkedText(props.description, 'pin-description') : null,
     el('div', { class: 'picker-row', style: 'margin-top:11px' }, [
-      labelledButton(icons.target, 'Zoom to', {
+      labelledButton(icons.crosshair, 'Zoom to', {
         title: 'Center the map on this waypoint',
         onclick: () => focusFolderItem(item, folder.id),
       }),
@@ -11228,7 +11238,7 @@ function addFolderLayers() {
   if (!state.map.getSource(FOLDER_SOURCE)) return;
   // A style swap discards every registered image, so re-add them each time.
   registerPinImages(state.map);
-  const color = ['coalesce', ['get', 'folderColor'], '#b4441f'];
+  const color = ['coalesce', ['get', 'folderColor'], PIN_INK];
   const [casing, line, halo, point, iconLayer] = FOLDER_LAYERS;
 
   if (!state.map.getLayer(casing)) {
@@ -11253,15 +11263,14 @@ function addFolderLayers() {
     });
   }
   /*
-   * A pin is three layers: a soft halo, a white disc with the pin's colour as
-   * its ring, and the glyph in ink on top. The glyph used to be white on a
-   * disc of the colour, and at map scale a white tower on a blue dot and a
-   * white bridge on a brown one were two dots; the symbol is the thing a
-   * person is looking for, so it gets the contrast and the colour gets the
-   * edge. Splitting colour from glyph still means N icons cost N map images
-   * rather than one per icon-and-colour pair.
+   * A pin is three layers: a white halo that edges it against any map, a disc
+   * of the pin's color, and the symbol in white on top. Every palette color
+   * is dark enough to carry white at 4.5:1 or better, and a stored color off
+   * the palette is drawn as its nearest palette color, so the symbol always
+   * reads. Splitting color from glyph means N icons cost N map images rather
+   * than one per icon-and-color pair.
    */
-  const pinColor = ['coalesce', ['get', 'pinColor'], '#2A2118'];
+  const pinColor = ['coalesce', ['get', 'pinColor'], PIN_INK];
 
   if (!state.map.getLayer(halo)) {
     state.map.addLayer({
@@ -11279,9 +11288,8 @@ function addFolderLayers() {
       id: point, type: 'circle', source: FOLDER_SOURCE, filter: IS_POINT,
       paint: {
         'circle-radius': PIN_DISC_RADIUS,
-        'circle-color': '#ffffff',
-        'circle-stroke-color': pinColor,
-        'circle-stroke-width': PIN_RING_WIDTH,
+        'circle-color': pinColor,
+        'circle-stroke-width': 0,
       },
     });
     bindFeatureInteractions(point);
@@ -12293,7 +12301,7 @@ async function renderSavedOffline() {
           el('b', { class: 'region-name-static', text: region.name }),
           el('button', {
             class: 'icon-button', type: 'button', title: `Show ${region.name}`,
-            html: icons.target,
+            html: icons.crosshair,
             onclick: () => {
               const { west, south, east, north } = region.bounds;
               state.map.fitBounds([[west, south], [east, north]], { padding: 40, duration: 600 });
@@ -12656,7 +12664,7 @@ function renderFolder(folder, drawn = new Set()) {
         ? `Actions for the ${chosen.length} selected pin${chosen.length === 1 ? '' : 's'}`
         : `Rename, export or delete ${folder.name}`,
       'aria-label': chosen.length ? `Actions for the selected pins in ${folder.name}` : `Edit ${folder.name}`,
-      html: chosen.length ? icons.brush : icons.pencil,
+      html: icons.pencil,
       onclick: (event) => openStyleEditor(
         folder,
         chosen.length ? chosen : null,
@@ -12795,8 +12803,8 @@ function renderFolderItem(folder, item) {
   const blurb = String(props.description || '').trim();
 
   const key = selectionKey(folder.id, item.id);
-  // The pin's ring is the pin's own colour or ink; a track keeps the folder's.
-  const color = isWaypoint ? pinColorFor(props) : (props.color || folder.color);
+  // The pin's disc is the pin's own color or ink; a track keeps the folder's.
+  const color = isWaypoint ? pinColorFor(props) : shownColor(props.color || folder.color, PIN_INK);
 
   const node = el('div', {
     class: `folder-item${state.selection.has(key) ? ' is-selected' : ''}`, draggable: 'true',
@@ -12834,7 +12842,7 @@ function renderFolderItem(folder, item) {
     isWaypoint
       ? el('button', {
         class: 'icon-button', type: 'button', title: 'Edit color and icon',
-        'aria-label': `Edit ${props.name}`, html: icons.brush,
+        'aria-label': `Edit ${props.name}`, html: icons.pencil,
         onclick: (event) => openStyleEditor(folder, [item.id], event.currentTarget.closest('.folder-item')),
       })
       : null,
@@ -13170,13 +13178,13 @@ function sendPanel(folder) {
   const gpx = el('button', {
     class: 'button button-secondary button-small', type: 'button',
     title: 'For Gaia GPS, Garmin, OsmAnd and most other map apps',
-    html: `${icons.export}<span>GPX file</span>`,
+    html: `${icons.download}<span>GPX file</span>`,
     onclick: () => shareFolderFile(folder, 'gpx'),
   });
   const geojson = el('button', {
     class: 'button button-secondary button-small', type: 'button',
     title: 'Every property on every pin, for another map or a script to read',
-    html: `${icons.export}<span>GeoJSON file</span>`,
+    html: `${icons.download}<span>GeoJSON file</span>`,
     onclick: () => shareFolderFile(folder, 'geojson'),
   });
 
@@ -13235,7 +13243,7 @@ async function sendFolderLink(folder, { status, button, made }) {
   if (!result.ok) { status.textContent = result.reason; return; }
 
   const url = linkFor(result.id);
-  const lasts = `It opens ${linkLastsUntil(result.expiresAt)}, and changing the folder afterwards does not change what it shows.`;
+  const lasts = `It opens ${linkLastsUntil(result.expiresAt)}, and changing the folder afterward does not change what it shows.`;
   status.textContent = `Link made. ${lasts}`;
   showMadeLink(made, { url, text, title: folder.name });
   if (await copied) status.textContent = `Link made and copied - paste it into a message. ${lasts}`;
@@ -13435,12 +13443,12 @@ const symbolName = (props) => getPinIcon(props.icon || DEFAULT_PIN_ICON).name;
  * name is still searchable by what it is.
  */
 const colorName = (props) => (props.color
-  ? (COLOR_NAMES[props.color.toLowerCase()] || props.color)
+  ? (COLOR_NAMES[shownColor(props.color)] || props.color)
   : 'No color');
 
-/** Where a colour sits in the palette; -1 for none, so the plain ones group. */
+/** Where a color sits in the palette; -1 for none, so the plain ones group. */
 const colorOrder = (props) => (props.color
-  ? FOLDER_COLORS.findIndex((hex) => readColor(hex) === readColor(props.color))
+  ? FOLDER_COLORS.indexOf(shownColor(props.color))
   : -1);
 
 /** Every saved waypoint matching the table's search and its filters, sorted. */
@@ -13452,11 +13460,11 @@ function waypointRows({ query = '', folder = '', symbol = '', color = '', sort =
     for (const item of held.items) {
       const props = item.feature.properties;
       if (props.kind !== 'waypoint') continue;
-      if (symbol && (props.icon || DEFAULT_PIN_ICON) !== symbol) continue;
-      // '__none__' is "no colour at all", which is a real thing to look for
-      // and cannot be spelled as a hex.
+      if (symbol && resolvePinIconId(props.icon || DEFAULT_PIN_ICON) !== symbol) continue;
+      // '__none__' is "no color at all", which is a real thing to look for
+      // and cannot be spelled as a hex. A color is matched as it is drawn.
       if (color === '__none__' && props.color) continue;
-      if (color && color !== '__none__' && readColor(props.color) !== readColor(color)) continue;
+      if (color && color !== '__none__' && shownColor(props.color) !== shownColor(color)) continue;
       /*
        * The search reads what the pin wears, not just what it is called.
        *
@@ -13508,9 +13516,9 @@ function tableFacets(folder = '') {
     for (const item of held.items) {
       const props = item.feature.properties;
       if (props.kind !== 'waypoint') continue;
-      const icon = props.icon || DEFAULT_PIN_ICON;
+      const icon = resolvePinIconId(props.icon || DEFAULT_PIN_ICON);
       symbols.set(icon, (symbols.get(icon) || 0) + 1);
-      const key = props.color ? props.color.toLowerCase() : '__none__';
+      const key = props.color ? shownColor(props.color) : '__none__';
       colors.set(key, (colors.get(key) || 0) + 1);
     }
   }
@@ -13558,15 +13566,15 @@ function symbolSelect(value, { lead = '', className = 'table-symbol' } = {}) {
 
 /** A select of the palette by name, plus "no colour". */
 function colorSelect(value, { lead = '', className = 'table-color' } = {}) {
-  const held = value && !inPalette(value) ? [value] : [];
+  // A color off the palette shows as the palette color it is drawn in.
+  const shown = value ? shownColor(value) : null;
   return el('select', { class: className, 'aria-label': 'Color' }, [
     lead ? el('option', { value: '__none__', text: lead }) : null,
     el('option', { value: '', text: 'No color', selected: !lead && !value }),
-    ...held.map((hex) => el('option', { value: hex, text: `Its own (${hex})`, selected: true })),
     ...FOLDER_COLORS.map((hex) => el('option', {
       value: hex,
       text: COLOR_NAMES[hex] || hex,
-      selected: Boolean(value) && readColor(hex) === readColor(value),
+      selected: hex === shown,
     })),
   ].filter(Boolean));
 }
@@ -13656,7 +13664,7 @@ function renderTableEditor() {
       selected: key === '__none__'
         ? state.table.color === '__none__'
         : Boolean(state.table.color) && state.table.color !== '__none__'
-          && readColor(key) === readColor(state.table.color),
+          && key === shownColor(state.table.color),
     })),
   ]);
   colorFilter.addEventListener('change', (event) => {
@@ -13723,7 +13731,7 @@ function renderTableEditor() {
     bulk.replaceChildren();
     bulk.classList.toggle('is-idle', !picked.size);
     if (!picked.size) {
-      bulk.append(el('span', { class: 'table-bulk-count', text: 'Tick rows to edit them together' }));
+      bulk.append(el('span', { class: 'table-bulk-count', text: 'Check rows to edit them together' }));
       return;
     }
     const entries = () => pickedEntries();
@@ -13790,7 +13798,7 @@ function renderTableEditor() {
       },
     });
 
-    const symbol = symbolSelect(props.icon || DEFAULT_PIN_ICON);
+    const symbol = symbolSelect(resolvePinIconId(props.icon || DEFAULT_PIN_ICON));
     symbol.addEventListener('change', () => {
       state.folders.styleItems(row.folder.id, { icon: symbol.value }, [row.item.id]);
     });
@@ -14042,7 +14050,7 @@ function waypointCard(folder, item) {
     el('button', {
       class: 'icon-button waypoint-edit', type: 'button',
       title: `Edit ${props.name}`, 'aria-label': `Edit ${props.name}`,
-      html: icons.brush,
+      html: icons.pencil,
       onclick: (event) => {
         // The card behind this button opens the pin; the button opens it ready
         // to edit, on the map, where the pin you are changing is visible.
@@ -14167,8 +14175,9 @@ function openStyleEditor(folder, itemIds, anchor) {
     return;
   }
 
-  let chosenColor = single ? (target?.feature.properties.color || null) : null;
-  let chosenIcon = single ? (target?.feature.properties.icon || null) : null;
+  // As drawn: a color from before the palette changed is chosen as its palette color.
+  let chosenColor = single ? shownColor(target?.feature.properties.color) : null;
+  let chosenIcon = single && target?.feature.properties.icon ? resolvePinIconId(target.feature.properties.icon) : null;
   // Only fields the user actually touches are applied. Without this, opening
   // the bulk editor to change an icon would also wipe every pin's colour back
   // to the folder default, which is not what "change the icon" means.
@@ -14243,25 +14252,20 @@ function openStyleEditor(folder, itemIds, anchor) {
   };
   colorRow.append(el('button', {
     class: 'swatch is-inherit', type: 'button', dataset: { color: '' },
-    title: 'Clear the color - the ring goes back to ink',
+    title: 'Clear the color - the pin goes back to charcoal',
     'aria-label': 'No color',
-    style: `--swatch:${folder.color}`,
+    style: `--swatch:${shownColor(folder.color, PIN_INK)}`,
     onclick: () => { chosenColor = null; colorTouched = true; paintSwatches(); },
   }));
   /*
-   * A colour from outside the palette keeps a swatch of its own, first.
-   *
-   * Some pin somewhere wears a hex no palette of eighteen contains - an older
-   * folder colour, an exporter nobody has seen. Showing the palette alone
-   * would say that pin has no colour, and the first tap anywhere would throw
-   * away what it does have. So it is shown as itself, already selected.
+   * The palette alone. A pin wearing a color from outside it - one saved
+   * before the palette changed, or brought in from another app - is drawn in
+   * the palette color nearest its own, so that is the swatch already chosen.
    */
-  const swatchColors = [...FOLDER_COLORS];
-  if (chosenColor && !inPalette(chosenColor)) swatchColors.unshift(chosenColor);
-  for (const color of swatchColors) {
+  for (const color of FOLDER_COLORS) {
     colorRow.append(el('button', {
       class: 'swatch', type: 'button', dataset: { color },
-      title: color, 'aria-label': `Color ${color}`, style: `--swatch:${color}`,
+      title: COLOR_NAMES[color] || color, 'aria-label': COLOR_NAMES[color] || `Color ${color}`, style: `--swatch:${color}`,
       onclick: () => { chosenColor = color; colorTouched = true; paintSwatches(); },
     }));
   }
@@ -14544,7 +14548,7 @@ function folderActionsRow(folder) {
       el('button', {
         class: 'button button-ghost button-small', type: 'button',
         title: `Zoom the map to ${folder.name}`,
-        html: `${icons.target}<span>Zoom</span>`,
+        html: `${icons.crosshair}<span>Zoom</span>`,
         onclick: () => {
           const bounds = geojsonBounds(state.folders.folderGeoJSON(folder.id));
           if (boundsAreValid(bounds)) fitTo(bounds);
@@ -14554,7 +14558,7 @@ function folderActionsRow(folder) {
       el('button', {
         class: 'button button-ghost button-small', type: 'button',
         title: `Export ${folder.name} as a GPX file`,
-        html: `${icons.export}<span>Export</span>`,
+        html: `${icons.download}<span>Export</span>`,
         onclick: () => exportFolder(folder),
       }),
       el('button', {

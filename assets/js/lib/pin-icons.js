@@ -15,10 +15,14 @@
  * renaming one orphans existing pins - add a new id instead.
  */
 
-/** The ring's colour when a pin has none of its own: ink, like the glyph. */
+/** A pin's color when it has none of its own: ink, the palette's charcoal. */
 export const PIN_INK = '#2A2118';
 
+/** The symbol's color on every pin: white, on a disc of the pin's color. */
+export const PIN_GLYPH = '#FFFFFF';
+
 import { NPS_ICONS } from './nps-icons.js';
+import { shownColor } from './palette.js';
 
 /**
  * @typedef {object} PinIcon
@@ -98,8 +102,8 @@ const RETIRED_ICONS = {
   'nps-chapel': 'church',
   'nps-hospital': 'hospital',
   'nps-first-aid': 'firstaid',
-  'nps-boat-launch': 'boat',
-  'nps-boating': 'boat',
+  'nps-boat-launch': 'marina',
+  'nps-boating': 'marina',
   'nps-canoe-access': 'paddle',
   'nps-kayaking': 'paddle',
   'nps-river-rafting': 'paddle',
@@ -112,10 +116,10 @@ const RETIRED_ICONS = {
   'nps-star-gazing': 'stars',
   'nps-museum': 'museum',
   'nps-monument': 'monument',
-  'nps-falling-rocks': 'rockfall',
+  'nps-falling-rocks': 'hazard',
   'nps-marina': 'marina',
   'nps-vehicle-ferry': 'ferry',
-  'nps-bear-viewing': 'bear',
+  'nps-bear-viewing': 'wildlife',
   'nps-birding-wildlife-viewing': 'bird',
   'nps-waterfowl': 'bird',
   'nps-flower-viewing': 'flower',
@@ -125,9 +129,9 @@ const RETIRED_ICONS = {
   'nps-airport': 'airport',
   'nps-airfield': 'airport',
   'nps-sea-plane': 'airport',
-  'nps-rail-station': 'train',
-  'nps-metro-station': 'train',
-  'nps-construction': 'construction',
+  'nps-rail-station': 'railroad',
+  'nps-metro-station': 'railroad',
+  'nps-construction': 'hazard',
   'nps-information': 'ranger',
   'nps-interpretive-exhibit': 'museum',
   'nps-statue': 'monument',
@@ -144,9 +148,36 @@ const RETIRED_ICONS = {
   'nps-cannon': 'cannon',
   'nps-bus-stop': 'bus',
   'nps-electric-car-charging': 'ev',
-  'nps-rr-xing': 'rr-crossing',
+  'nps-rr-xing': 'railroad',
   'nps-flagpole': 'flag',
   'nps-point-of-interest': 'star',
+
+  /*
+   * Merged in December 2026, to make the picker shorter and the map plainer.
+   * Each went to the icon that already meant it, or near enough that one
+   * picture serves both: a boat launch is a marina's ramp, a bear is wildlife,
+   * and roadworks, rockfall, a rough or steep stretch and rattlesnakes are all
+   * "careful here".
+   */
+  marker: 'pin',
+  scenic: 'viewpoint',
+  boat: 'marina',
+  train: 'railroad',
+  'rr-crossing': 'railroad',
+  bear: 'wildlife',
+  construction: 'hazard',
+  rockfall: 'hazard',
+  obstacle: 'hazard',
+  steep: 'hazard',
+  'nps-rattlesnakes': 'hazard',
+  'nps-visitor-center': 'ranger',
+  'nps-entrance-station': 'ranger',
+  'nps-fishing-pier': 'fishing',
+  'nps-fish-hatchery': 'fishing',
+  'nps-fish-ladder': 'fishing',
+  'nps-sledding': 'ski',
+  'nps-ice-skating': 'ski',
+  'nps-towing': 'mechanic',
 };
 
 const PARK_SIGNS = NPS_ICONS.filter((icon) => !RETIRED_ICONS[`nps-${icon.symbol}`]).map((icon) => ({
@@ -266,16 +297,10 @@ export const PIN_ICONS = [
   {
     id: 'fishing', name: 'Fishing', group: 'Water',
     f: [['M2.4 12c4.1-5.8 10.5-5.8 14.6 0-4.1 5.8-10.5 5.8-14.6 0ZM7.4 10.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM17.6 12 21.9 8.3c.4-.3 1.1 0 1.1.5v6.4c0 .5-.7.8-1.1.5Z', GLYPH.water]],
-    tags: ['fish', 'angling', 'water', 'recreation'],
-    sym: ['Fishing Area', 'Fishing'],
+    tags: ['fish', 'angling', 'pier', 'hatchery', 'ladder', 'water', 'recreation'],
+    sym: ['Fishing Area', 'Fishing', 'Fishing Pier', 'Fish Hatchery', 'Fish Ladder'],
   },
 
-  {
-    id: 'boat', name: 'Boat launch', group: 'Water',
-    f: [['M2 17.8c3.2-1.5 5.9-1.5 9.1 0 3.2 1.5 6.7 1.5 10.9 0v3.6c-4.2 1.5-7.7 1.5-10.9 0-3.2-1.5-5.9-1.5-9.1 0Z', GLYPH.water], ['M2.6 9.8h18.8l-2.6 5.8a1.8 1.8 0 0 1-1.6 1H6.8a1.8 1.8 0 0 1-1.6-1ZM17.8 3.6h2.6v6.2h-2.6Z', GLYPH.wood]],
-    tags: ['boat', 'ramp', 'launch', 'water', 'recreation'],
-    sym: ['Boat Launch', 'Boat Ramp', 'Boating', 'Boat'],
-  },
   {
     id: 'paddle', name: 'Canoe / kayak', group: 'Water',
     f: [['M1.4 10.6c1.2 5.8 5.2 8.8 10.6 8.8s9.4-3 10.6-8.8c-2.6 2.9-6.4 4.3-10.6 4.3S4 13.5 1.4 10.6Z', GLYPH.wood], ['M8.6 12.6 7.4 11.4 14.4 4.9 15.6 6.1ZM16 6.6 14 4.4 17.5 1.1 19.5 3.3Z', GLYPH.ink]],
@@ -296,10 +321,10 @@ export const PIN_ICONS = [
   },
 
   {
-    id: 'marina', name: 'Marina', group: 'Water',
+    id: 'marina', name: 'Marina / boat launch', group: 'Water',
     f: [['M1.6 18.8c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.2c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M12.8 1.6 19.4 13h-6.6Zm-1.6 3.6V13H5.6ZM3 14.6h18l-2.4 4.2H5.4Z', GLYPH.ink]],
-    tags: ['marina', 'harbour', 'harbor', 'dock', 'sail', 'water'],
-    sym: ['Marina', 'Harbor', 'Harbour', 'Dock', 'Sailing'],
+    tags: ['marina', 'harbor', 'dock', 'sail', 'boat', 'ramp', 'launch', 'water', 'recreation'],
+    sym: ['Marina', 'Harbor', 'Harbour', 'Dock', 'Sailing', 'Boat Launch', 'Boat Ramp', 'Boating', 'Boat'],
   },
   {
     id: 'ferry', name: 'Ferry', group: 'Water',
@@ -336,8 +361,8 @@ export const PIN_ICONS = [
   {
     id: 'viewpoint', name: 'Overlook', group: 'Terrain',
     d: ['M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
-    tags: ['view', 'vista', 'scenic', 'overlook', 'recreation'],
-    sym: ['Scenic Area', 'Overlook', 'Viewpoint', 'Vista'],
+    tags: ['view', 'vista', 'scenic', 'overlook', 'landscape', 'recreation'],
+    sym: ['Scenic Area', 'Overlook', 'Viewpoint', 'Vista', 'Scenic', 'Scenic View', 'Scenery', 'Landscape', 'View'],
   },
   {
     id: 'cave', name: 'Cave', group: 'Terrain',
@@ -353,14 +378,15 @@ export const PIN_ICONS = [
   {
     id: 'wildlife', name: 'Wildlife', group: 'Terrain',
     f: [['M18.6 3.2c.1-.6 1-.5 1 .1l-.1 2.4 1.5-1.6c.4-.5 1.1.2.8.7l-1.9 2.4c-.3.4-.8.6-1.3.5l-1.1-.2-1 2.5c1.6 1 2.6 2.7 2.6 4.7 0 1.2-.4 2.4-1 3.3v3.6c0 .6-.4 1-1 1s-1-.4-1-1v-2.2c-.8.4-1.7.6-2.6.6h-2.7l-.6 2.4c-.1.5-.7.9-1.2.7-.5-.1-.9-.7-.7-1.2l.5-2h-1.6l-.6 2.4c-.1.5-.7.9-1.2.7-.5-.1-.9-.7-.7-1.2l.7-2.7c-1.6-1-2.6-2.7-2.6-4.6 0-3.2 2.9-5.6 6.4-5.6h4l1.1-2.8-1.3-1.9c-.4-.5.4-1.1.8-.6l1.4 1.7Z', GLYPH.wood]],
-    sym: ['Animal', 'Wildlife', 'Hunting Area'],
+    tags: ['animal', 'bear', 'viewing'],
+    sym: ['Animal', 'Wildlife', 'Hunting Area', 'Bear Viewing', 'Bear'],
   },
 
   /* ---------------------------------------------------------- recreation */
   {
-    id: 'ski', name: 'Skiing', group: 'Recreation',
+    id: 'ski', name: 'Winter sports', group: 'Recreation',
     f: [['M15.6 1.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM12.6 7.2h3l2.5 3.8 3.5 1.4-.9 2.3-4.3-1.7-1.4-2-1.3 3.5 2.8 3-.6 2.7-4.4-4.6.6-4.9-2.6 1.8-1.3-2ZM2.4 18.6l17.9-3 .4 2.3-17.9 3Z', GLYPH.ink]],
-    tags: ['ski', 'skiing', 'snow', 'winter', 'nordic', 'recreation'],
+    tags: ['ski', 'skiing', 'snow', 'winter', 'nordic', 'sled', 'sledding', 'skating', 'ice', 'recreation'],
     sym: ['Downhill Skiing', 'Cross Country Ski Trail', 'Skiing', 'Ski'],
   },
   {
@@ -368,12 +394,6 @@ export const PIN_ICONS = [
     f: [['M3.8 4.4h16.4v2.2H3.8ZM4.6 5.6 2.2 21.4h2.3L6.9 5.6Zm14.8 0L21.8 21.4h-2.3L17.1 5.6Z', GLYPH.wood], ['M9 6.8h1.5v8.4H9Zm4.5 0H15v8.4h-1.5ZM7.8 15h8.4v2.2H7.8Z', GLYPH.ink]],
     tags: ['playground', 'swings', 'play', 'children', 'recreation'],
     sym: ['Playground', 'Play Area'],
-  },
-  {
-    id: 'bear', name: 'Bear', group: 'Recreation',
-    f: [['M6.6 3.2a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Zm10.8 0a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8ZM12 5.2c-4.4 0-7.7 3.4-7.7 7.9S7.6 21.2 12 21.2s7.7-3.6 7.7-8.1S16.4 5.2 12 5.2Z', GLYPH.wood], ['M12 12.4c-2 0-3.5 1.3-3.5 3s1.5 3.1 3.5 3.1 3.5-1.4 3.5-3.1-1.5-3-3.5-3Zm0 1.4c.9 0 1.6.5 1.6 1.1s-.7 1.1-1.6 1.1-1.6-.5-1.6-1.1.7-1.1 1.6-1.1ZM8.9 9.4a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Zm6.2 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z', GLYPH.ink]],
-    tags: ['bear', 'wildlife', 'animal', 'viewing', 'recreation'],
-    sym: ['Bear Viewing', 'Bear'],
   },
   {
     id: 'bird', name: 'Birding', group: 'Recreation',
@@ -443,11 +463,6 @@ export const PIN_ICONS = [
     sym: ['Four Wheel Drive', '4WD', 'Off Road'],
   },
   {
-    id: 'obstacle', name: 'Rough section', group: 'Access',
-    d: ['M2 19h20', 'M5 19l3-6 3 6', 'M12 19l3-8 4 8'],
-    sym: ['Rock', 'Obstacle'],
-  },
-  {
     id: 'bridge', name: 'Bridge', group: 'Access',
     d: ['M2 9h20', 'M3 9v10', 'M21 9v10', 'M3 15c4.5-5 13.5-5 18 0'],
     tags: ['crossing', 'span', 'trestle', 'viaduct'],
@@ -458,11 +473,6 @@ export const PIN_ICONS = [
     d: ['M12 21V8', 'M12 8 5 3', 'M12 8l7-5'],
     sym: ['Junction', 'Intersection'],
   },
-  {
-    id: 'steep', name: 'Steep grade', group: 'Access',
-    d: ['M3 20h18', 'M3 20 19 6', 'M19 6v6'],
-    sym: ['Steep', 'Grade'],
-  },
 
   /* ------------------------------------------------------------- services */
   {
@@ -471,14 +481,15 @@ export const PIN_ICONS = [
     sym: ['Gas Station', 'Fuel'],
   },
   {
-    id: 'air', name: 'Air / tyres', group: 'Services',
+    id: 'air', name: 'Air / tires', group: 'Services',
     d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z', 'M12 3v5.5', 'M4.5 17l4.7-2.7', 'M19.5 17l-4.7-2.7'],
     sym: ['Air', 'Tire'],
   },
   {
     id: 'mechanic', name: 'Mechanic', group: 'Services',
     d: ['M15.5 3.5a5 5 0 0 0-6.2 6.7L3 16.5 7.5 21l6.3-6.3a5 5 0 0 0 6.7-6.2l-3.2 3.2-2.8-.7-.7-2.8 3.2-3.2Z'],
-    sym: ['Car Repair', 'Mechanic'],
+    tags: ['towing', 'tow', 'wrecker', 'repair'],
+    sym: ['Car Repair', 'Mechanic', 'Towing'],
   },
   {
     id: 'store', name: 'Store / supplies', group: 'Services',
@@ -561,7 +572,8 @@ export const PIN_ICONS = [
     id: 'ranger', name: 'Ranger / info', group: 'Interest',
     d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 11v6'],
     f: ['M12 8.4a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3Z'],
-    sym: ['Information', 'Ranger Station', 'Info', 'Visitor Center'],
+    tags: ['visitor', 'center', 'entrance', 'information'],
+    sym: ['Information', 'Ranger Station', 'Info', 'Visitor Center', 'Entrance Station'],
   },
 
   /* --------------------------------------------------------------- hazard */
@@ -569,19 +581,10 @@ export const PIN_ICONS = [
     id: 'hazard', name: 'Hazard', group: 'Hazard',
     d: [['M12 3.5 22 20.5H2L12 3.5Z', GLYPH.warn], 'M12 10v4.5'],
     f: ['M12 18.3a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1Z'],
-    sym: ['Danger', 'Hazard', 'Warning'],
-  },
-  {
-    id: 'construction', name: 'Roadworks', group: 'Hazard',
-    f: [['M10.8 2.4h2.4l5.8 16.6H5ZM9.2 8.6h5.6l.9 2.6H8.3Z', GLYPH.flame], ['M2.4 19.6h19.2v2.6H2.4Z', GLYPH.ink]],
-    tags: ['construction', 'roadworks', 'closed', 'works', 'hazard'],
-    sym: ['Construction', 'Road Work', 'Roadworks'],
-  },
-  {
-    id: 'rockfall', name: 'Falling rocks', group: 'Hazard',
-    f: [['M2.2 2.4h4.4l3.6 19.2H2.2Z', GLYPH.ink], ['M14.4 4.2 17.6 6l-.8 3.6-3.6.4-1.6-3.2ZM18.6 11.4l2.8 1.6-.7 3.2-3.2.3-1.4-2.8ZM12 15.6l2.4 1.4-.6 2.8-2.8.3-1.2-2.5Z', GLYPH.stone]],
-    tags: ['rockfall', 'falling rocks', 'slide', 'hazard', 'danger'],
-    sym: ['Falling Rocks', 'Rockfall', 'Rock Slide'],
+    tags: ['danger', 'warning', 'construction', 'roadworks', 'road work', 'closed', 'rockfall',
+      'falling rocks', 'slide', 'rough', 'obstacle', 'steep', 'grade', 'rattlesnake', 'snake'],
+    sym: ['Danger', 'Hazard', 'Warning', 'Construction', 'Road Work', 'Roadworks', 'Falling Rocks',
+      'Rockfall', 'Rock Slide', 'Rock', 'Obstacle', 'Steep', 'Grade'],
   },
   {
     id: 'private', name: 'Private / no entry', group: 'Hazard',
@@ -598,8 +601,8 @@ export const PIN_ICONS = [
   {
     id: 'pin', name: 'Plain pin', group: 'Basic',
     d: ['M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z', 'M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
-    tags: ['marker', 'generic', 'other', 'misc', 'default'],
-    sym: ['Waypoint', 'Pin', 'Dot', 'Circle'],
+    tags: ['marker', 'generic', 'other', 'misc', 'default', 'crosshair'],
+    sym: ['Waypoint', 'Pin', 'Dot', 'Circle', 'Crosshair', 'Target'],
   },
   {
     id: 'flag', name: 'Flag', group: 'Basic',
@@ -612,12 +615,6 @@ export const PIN_ICONS = [
     d: ['M12 3.5l2.6 5.6 6 .8-4.4 4.3 1.1 6.1-5.3-2.9-5.3 2.9 1.1-6.1L3.4 9.9l6-.8L12 3.5Z'],
     tags: ['marker', 'favourite', 'favorite', 'generic', 'other', 'misc'],
     sym: ['Star', 'Favorite', 'Anchor'],
-  },
-  {
-    id: 'marker', name: 'Cross-hair', group: 'Basic',
-    d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 3v4', 'M12 17v4', 'M3 12h4', 'M17 12h4'],
-    tags: ['generic', 'other', 'misc', 'crosshair'],
-    sym: ['Crosshair', 'Target'],
   },
   /* -------------------------------------------------------------- places */
   {
@@ -698,13 +695,6 @@ export const PIN_ICONS = [
     tags: ['building', 'beacon', 'light', 'water', 'coast'],
     sym: ['Lighthouse', 'Light', 'Beacon'],
   },
-  {
-    id: 'scenic', name: 'Scenic view', group: 'Places',
-    d: ['M2 20l6-9 4 6 3-4 7 7H2Z'],
-    f: ['M17.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z'],
-    tags: ['view', 'vista', 'overlook', 'landscape', 'recreation'],
-    sym: ['Scenic', 'Scenic View', 'Scenery', 'Landscape', 'View'],
-  },
 
   /* ---------------------------------------------------------------- ways */
   {
@@ -750,28 +740,17 @@ export const PIN_ICONS = [
     sym: ['Electric Car Charging', 'EV Charging', 'Charging Station'],
   },
   {
-    id: 'rr-crossing', name: 'Railroad crossing', group: 'Ways',
-    f: [['M11 5.4h2V22h-2Z', GLYPH.wood], ['M3.6 2.3 4.8.5 20.4 11.7l-1.2 1.8Zm16.8 0L19.2.5 3.6 11.7l1.2 1.8Z', GLYPH.ink]],
-    tags: ['railroad', 'crossing', 'crossbuck', 'grade crossing', 'rail'],
-    sym: ['Railroad Crossing', 'RR Xing', 'Grade Crossing', 'Crossbuck'],
-  },
-  {
     id: 'airport', name: 'Airfield', group: 'Ways',
     f: [['M12 1.4c1.1 0 2 1.3 2 3v4.9l8.4 5v2.7L14 14.4v4.8l2.6 2v1.9L12 21.7l-4.6 1.4v-1.9l2.6-2v-4.8l-8.4 2.6v-2.7l8.4-5V4.4c0-1.7.9-3 2-3Z', GLYPH.stoneDark]],
     tags: ['airport', 'airfield', 'airstrip', 'plane', 'landing'],
     sym: ['Airport', 'Airfield', 'Airstrip', 'Sea Plane'],
   },
   {
-    id: 'train', name: 'Rail station', group: 'Ways',
-    f: [['M4.4 2.6h15.2v11.6H4.4Zm2.4 2.6v4.8h10.4V5.2ZM7 15a2.7 2.7 0 1 0 0 5.4A2.7 2.7 0 0 0 7 15Zm10 0a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4Z', GLYPH.ink], ['M1.6 21.2h20.8v1.8H1.6Z', GLYPH.stone]],
-    tags: ['train', 'rail', 'station', 'depot', 'railway'],
-    sym: ['Rail Station', 'Train Station', 'Depot', 'Metro Station', 'Train', 'Station'],
-  },
-  {
     id: 'railroad', name: 'Railroad', group: 'Ways',
     d: ['M7 3v18', 'M17 3v18', 'M5 7h14', 'M5 12h14', 'M5 17h14'],
-    tags: ['rail', 'railway', 'train', 'trestle', 'depot', 'grade'],
-    sym: ['Railroad', 'Railway', 'Rail', 'Trestle', 'Track'],
+    tags: ['rail', 'railway', 'train', 'trestle', 'depot', 'grade', 'station', 'crossing', 'crossbuck'],
+    sym: ['Railroad', 'Railway', 'Rail', 'Trestle', 'Track', 'Rail Station', 'Train Station', 'Depot',
+      'Metro Station', 'Train', 'Station', 'Railroad Crossing', 'RR Xing', 'Grade Crossing', 'Crossbuck'],
   },
   {
     id: 'road', name: 'Road', group: 'Ways',
@@ -793,7 +772,7 @@ export const DEFAULT_PIN_ICON = 'pin';
 const BY_ID = new Map(PIN_ICONS.map((icon) => [icon.id, icon]));
 
 export function getPinIcon(id) {
-  return BY_ID.get(id) || BY_ID.get(RETIRED_ICONS[id]) || BY_ID.get(DEFAULT_PIN_ICON);
+  return BY_ID.get(resolvePinIconId(id)) || BY_ID.get(DEFAULT_PIN_ICON);
 }
 
 /**
@@ -804,7 +783,11 @@ export function getPinIcon(id) {
  * so the retired id is not carried forward for ever.
  */
 export function resolvePinIconId(id) {
-  return RETIRED_ICONS[id] || id;
+  // Followed to the end, since an icon a park sign was retired into can be
+  // retired in its turn. Bounded, so a mistake in the table cannot hang a page.
+  let current = id;
+  for (let hop = 0; hop < 5 && RETIRED_ICONS[current]; hop += 1) current = RETIRED_ICONS[current];
+  return current;
 }
 
 /**
@@ -816,7 +799,9 @@ export function resolvePinIconId(id) {
  * the five places that draw a pin agree.
  */
 export function pinColorFor(props = null, fallback = PIN_INK) {
-  return props?.color || fallback;
+  // Snapped to the palette, so an old or imported color is drawn as the
+  // palette color nearest it - always one dark enough to carry white.
+  return shownColor(props?.color) || fallback;
 }
 
 /**
@@ -949,7 +934,7 @@ const EMOJI_ICONS = new Map([
   ['\u{1F396}', 'military'],   // medal
   ['\u{1F6A7}', 'hazard'],
   ['\u{26F0}', 'peak'],
-  ['\u{1F304}', 'scenic'],     // sunrise over mountains
+  ['\u{1F304}', 'viewpoint'],  // sunrise over mountains
 ]);
 
 /*
@@ -1050,9 +1035,42 @@ export function iconForSymbol(symbol) {
  */
 const pathAndColour = (entry) => (Array.isArray(entry) ? entry : [entry, null]);
 
-/** Inline SVG markup for a UI button, sized to the caller's CSS. */
-export function pinIconSVG(id, { size = 20, stroke = 1.7 } = {}) {
+/*
+ * A pin is a white symbol on a disc of its color, so a symbol is drawn in one
+ * color. Detail that was drawn light on top of a shape - the sheet on the
+ * lodging's bed, the bolt on the charger - would vanish as white on white, so
+ * it is cut out instead and the disc shows through it. Anything darker than
+ * this is part of the shape and is drawn white with the rest.
+ */
+const KNOCKOUT_LUMINANCE = 0.6;
+
+const channel = (value) => {
+  const c = value / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+/** Whether a path's color marks it as detail to cut out of a one-color symbol. */
+export function isKnockout(colour) {
+  if (!colour) return false;
+  const n = parseInt(String(colour).replace('#', ''), 16);
+  if (!Number.isFinite(n)) return false;
+  const luminance = 0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+  return luminance > KNOCKOUT_LUMINANCE;
+}
+
+// Each one-color SVG with a cut-out gets its own mask, so two on a page never share one.
+let maskCount = 0;
+
+/**
+ * Inline SVG markup for a UI button, sized to the caller's CSS.
+ *
+ * One color by default - currentColor, so the caller's CSS decides: white on
+ * a pin mark, ink in a picker - with light detail cut out through a mask, as
+ * on the map. `colors: true` draws the symbol in its own colors instead.
+ */
+export function pinIconSVG(id, { size = 20, stroke = 1.7, colors = false } = {}) {
   const icon = getPinIcon(id);
+  if (!colors) return monoIconSVG(icon, { size, stroke });
   const strokes = (icon.d || []).map((entry) => {
     const [d, colour] = pathAndColour(entry);
     return `<path d="${d}"${colour ? ` stroke="${colour}"` : ''}/>`;
@@ -1077,12 +1095,38 @@ export function pinIconSVG(id, { size = 20, stroke = 1.7 } = {}) {
     + ` stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
+function monoIconSVG(icon, { size, stroke }) {
+  const drawn = [];
+  const cut = [];
+  for (const entry of icon.d || []) {
+    const [d, colour] = pathAndColour(entry);
+    (isKnockout(colour) ? cut : drawn).push(isKnockout(colour) ? `<path d="${d}" stroke="#000"/>` : `<path d="${d}"/>`);
+  }
+  for (const entry of icon.f || []) {
+    const [d, colour] = pathAndColour(entry);
+    const knocked = isKnockout(colour);
+    (knocked ? cut : drawn).push(`<path d="${d}" fill="${knocked ? '#000' : 'currentColor'}" fill-rule="evenodd" stroke="none"/>`);
+  }
+  let body = drawn.join('');
+  if (cut.length) {
+    maskCount += 1;
+    const maskId = `pin-cut-${maskCount}`;
+    body = `<mask id="${maskId}" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">`
+      + `<rect x="-2" y="-2" width="28" height="28" fill="#fff" stroke="none"/>${cut.join('')}</mask>`
+      + `<g mask="url(#${maskId})">${body}</g>`;
+  }
+  const shift = icon.grid && icon.grid !== 24 ? (24 - icon.grid) / 2 : 0;
+  if (shift) body = `<g transform="translate(${shift} ${shift})">${body}</g>`;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor"`
+    + ` stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
 /**
- * Rasterise one icon to an ImageData for map.addImage().
+ * Rasterize one icon to an ImageData for map.addImage().
  *
- * Drawn in ink, at `pixelRatio` scale. It sits on a white disc whose ring
- * carries the pin's colour, so it needs no shadow and no white - the symbol
- * is the contrast, the colour is the edge.
+ * Drawn in white, at `pixelRatio` scale, with light detail cut through to
+ * transparent. It sits on a disc of the pin's color - every palette color is
+ * dark enough to carry white - so one image serves a pin of any color.
  */
 
 export function rasterizePinIcon(id, { size = 22, pixelRatio = 2 } = {}) {
@@ -1101,23 +1145,27 @@ export function rasterizePinIcon(id, { size = 22, pixelRatio = 2 } = {}) {
     const shift = (24 - icon.grid) / 2;
     ctx.translate(shift, shift);
   }
-  ctx.strokeStyle = PIN_INK;
-  ctx.fillStyle = PIN_INK;
+  ctx.strokeStyle = PIN_GLYPH;
+  ctx.fillStyle = PIN_GLYPH;
   ctx.lineWidth = 2.1;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  // Drawn in order, so a cut-out removes only what was drawn before it.
+  const draw = (colour, paint) => {
+    ctx.globalCompositeOperation = isKnockout(colour) ? 'destination-out' : 'source-over';
+    paint();
+  };
   for (const entry of icon.d || []) {
     const [d, colour] = pathAndColour(entry);
-    ctx.strokeStyle = colour || PIN_INK;
-    ctx.stroke(new Path2D(d));
+    draw(colour, () => ctx.stroke(new Path2D(d)));
   }
   for (const entry of icon.f || []) {
     const [d, colour] = pathAndColour(entry);
-    ctx.fillStyle = colour || PIN_INK;
     // Same rule as the SVG above, or the map image and the panel disagree.
-    ctx.fill(new Path2D(d), 'evenodd');
+    draw(colour, () => ctx.fill(new Path2D(d), 'evenodd'));
   }
+  ctx.globalCompositeOperation = 'source-over';
 
   return ctx.getImageData(0, 0, px, px);
 }

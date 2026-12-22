@@ -446,7 +446,8 @@ html, body { touch-action: pan-x pan-y; }
 .popup-mark {
   flex: none; width: 26px; height: 26px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  background: #fff; color: #2A2118; border: 2.5px solid var(--pin, #2A2118); margin-top: 1px;
+  background: var(--pin, #2A2118); color: #fff; border: 2px solid #fff; margin-top: 1px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .popup-mark svg { width: 15px; height: 15px; }
 .popup-title { font-family: var(--font-serif); font-size: 1.02rem; font-weight: 600; margin: 0 0 2px; line-height: 1.25; }
@@ -805,15 +806,14 @@ html, body { touch-action: pan-x pan-y; }
 .folder-item.is-selected { background: var(--clay-soft); }
 .folder-item-pick { accent-color: var(--clay); width: 14px; height: 14px; flex: none; margin: 0; }
 
-/* The pin preview mirrors what is drawn on the map: glyph on a coloured disc. */
-/* The symbol in ink on white, the colour as the ring - as on the map. Fixed
-   colours on purpose: the disc is white in the dark theme too, as it is on
-   the map, so the glyph is fixed ink rather than the theme's. */
+/* The pin preview mirrors what is drawn on the map: a white symbol on a disc
+   of the pin's color, edged in white. Fixed colors on purpose - the pin looks
+   the same in the dark theme as it does on the map. */
 .folder-item-icon {
   width: 20px; height: 20px; border-radius: 50%; flex: none;
   display: flex; align-items: center; justify-content: center;
-  background: #fff; color: #2A2118; border: 2px solid var(--pin, #2A2118);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12);
+  background: var(--pin, #2A2118); color: #fff; border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .folder-item-icon svg { display: block; }
 
@@ -1320,8 +1320,8 @@ html, body { touch-action: pan-x pan-y; }
 .pin-head-icon {
   width: 34px; height: 34px; border-radius: 50%; flex: none;
   display: flex; align-items: center; justify-content: center;
-  background: #fff; color: #2A2118; border: 3px solid var(--pin, #2A2118);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12);
+  background: var(--pin, #2A2118); color: #fff; border: 2.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .pin-description {
   margin: 11px 0 0; font-size: .87rem; line-height: 1.5; color: var(--ink-2);
@@ -2409,8 +2409,8 @@ html, body { touch-action: pan-x pan-y; }
 .waypoint-mark {
   flex: none; width: 24px; height: 24px; border-radius: 999px;
   display: grid; place-items: center;
-  background: #fff; color: #2A2118; border: 2px solid var(--pin, #2A2118);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .1);
+  background: var(--pin, #2A2118); color: #fff; border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .16);
 }
 .waypoint-body { min-width: 0; }
 .waypoint-head { display: flex; align-items: baseline; gap: 7px; }
@@ -2939,8 +2939,8 @@ body.has-table { overflow: hidden; }
 .table-pin {
   display: flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; border-radius: 50%;
-  background: #fff; border: 2.4px solid var(--pin);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  background: var(--pin, #2A2118); color: #fff; border: 2px solid #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 0 0 1px rgba(0, 0, 0, .12);
 }
 .table-pin svg { display: block; }
 .table-name { width: 100%; min-width: 130px; }

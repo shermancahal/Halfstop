@@ -843,20 +843,22 @@ check('waypoints reached the map', afterImport.folderPoints, 2);
 // Filing takes the track too, so a drive imported on the phone syncs whole.
 check('and the track was filed with them', afterImport.folderLines, 1);
 /*
- * A waypoint still in an open file is drawn like a saved one - white disc,
- * coloured ring, its own symbol. It used to be a bare coloured dot, so the
+ * A waypoint still in an open file is drawn like a saved one - a disc of its
+ * color, its own symbol in white. It used to be a bare colored dot, so the
  * same tower looked like two different things either side of being filed.
  */
 const openFilePins = await page.evaluate(() => {
   const ids = window.__map.layerIds();
   const icon = ids.find((id) => /-point-icon$/.test(id) && !id.startsWith('folders'));
-  const disc = ids.find((id) => /-point$/.test(id) && !id.startsWith('folders'));
+  // The disc under that symbol - found from the symbol, because other layers
+  // (the profile cursor, for one) also end in "-point".
+  const disc = icon ? icon.replace(/-icon$/, '') : null;
   const spec = (id) => window.__map._l?.get(id) || null;
   return {
     icon: Boolean(icon),
     named: spec(icon)?.layout?.['icon-image']?.[1] ?? null,
     fill: spec(disc)?.paint?.['circle-color'] ?? null,
-    ringed: Boolean(spec(disc)?.paint?.['circle-stroke-color']),
+    saved: spec('folders-point')?.paint?.['circle-color'] ?? null,
   };
 });
 check('an open file draws its waypoints with a symbol', openFilePins.icon, true);
@@ -878,8 +880,10 @@ const pinGrowth = await page.evaluate(() => {
 check('a pin grows past zoom 10', pinGrowth.disc[1] > pinGrowth.disc[0] * 1.8, true);
 check('and its symbol grows with it', pinGrowth.glyph[1] > pinGrowth.glyph[0] * 1.8, true);
 check('from the pin set', openFilePins.named, 'pin-');
-check('on a white disc', openFilePins.fill, '#ffffff');
-check('with the colour as its ring', openFilePins.ringed, true);
+// The disc is the pin's color - the palette color nearest the file's own,
+// which documentData puts on each point - not a white disc with a ring.
+check('on a disc of its color', JSON.stringify(openFilePins.fill?.[1]), '["get","pinColor"]');
+check('as a saved pin is', JSON.stringify(openFilePins.saved?.[1]), '["get","pinColor"]');
 /*
  * The folder row: a name that wraps, a count, an eye, and one edit mark. No
  * swatch, and no description under each pin - a folder of a hundred notes
@@ -1142,10 +1146,9 @@ check('and clearing it brings the groups back',
 await shot(page.locator('.style-editor'), 'icon-picker');
 
 /*
- * The colours. Eighteen bold ones plus "no colour", and six of them are
- * GaiaGPS's own to the exact hex so an imported pin lands on a swatch. They
- * are compared as colours rather than as strings, because Gaia writes its hex
- * in capitals and a pin used to open with nothing selected because of it.
+ * The colors. Twelve natural ones plus "no color", each dark enough to carry
+ * a white symbol, and every one named for a screen reader rather than read
+ * out as a hex.
  */
 const swatches = await page.evaluate(() => {
   const row = document.querySelector('.style-editor .swatch-row');
@@ -1154,13 +1157,15 @@ const swatches = await page.evaluate(() => {
     total: nodes.length,
     inherit: nodes.filter((node) => node.classList.contains('is-inherit')).length,
     colors: nodes.map((node) => node.dataset.color).filter(Boolean),
+    named: nodes.filter((node) => node.dataset.color && !/^Color #/.test(node.getAttribute('aria-label') || '')).length,
   };
 });
-check('the colour row offers eighteen and a way to clear it', swatches.total, 19);
-check('one of which is "no colour"', swatches.inherit, 1);
-check('GaiaGPS\'s own six are all there, so an import lands on a swatch',
-  ['#f42410', '#ffef00', '#4abd32', '#0479ff', '#2d3fc7', '#784d3e']
+check('the color row offers twelve and a way to clear it', swatches.total, 13);
+check('one of which is "no color"', swatches.inherit, 1);
+check('the palette\'s natural colors are all there',
+  ['#2a2118', '#a8321e', '#4f7a24', '#2b52a3', '#713f80', '#6e4a2c']
     .every((hex) => swatches.colors.includes(hex)), true);
+check('and each is named, not read out as a hex', swatches.named, 12);
 check('and no colour is offered twice', new Set(swatches.colors).size, swatches.colors.length);
 await shot(page.locator('.style-editor .swatch-row'), 'colour-row');
 
@@ -4669,7 +4674,7 @@ check('with a column for everything a pin wears',
   ['Pin', 'Name', 'Symbol', 'Color', 'Folder', 'Note', 'Link']);
 check('and a row for the saved pin', await page.locator('#table-editor tbody tr').count() >= 1, true);
 check('the bulk bar waits to be given something to act on',
-  (await page.locator('.table-bulk-count').textContent()).includes('Tick rows'), true);
+  (await page.locator('.table-bulk-count').textContent()).includes('Check rows'), true);
 
 await page.locator('#table-editor tbody tr .table-tick input').first().check();
 await page.waitForTimeout(250);
@@ -4679,10 +4684,10 @@ const bulkControls = await page.locator('.table-bulk select').evaluateAll(
 check('offering symbol, colour and folder, each starting on a label rather than a value',
   bulkControls, ['Set symbol…', 'Set color…', 'Move to…']);
 
-// The colour menu is words, because eighteen identical circles is not a menu.
+// The color menu is words, because twelve identical circles is not a menu.
 const colourWords = await page.locator('.table-bulk-color option').evaluateAll(
   (nodes) => nodes.map((node) => node.textContent));
-check('and the colours are named', colourWords.includes('Yellow') && colourWords.includes('Brown'), true);
+check('and the colors are named', colourWords.includes('Ochre') && colourWords.includes('Umber'), true);
 
 await shot(page.locator('#table-editor'), 'table-editor');
 await page.locator('.table-bulk button', { hasText: 'Clear' }).click();

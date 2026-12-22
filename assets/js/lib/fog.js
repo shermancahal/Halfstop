@@ -239,7 +239,7 @@ export function fogNote({ kind, freezing }) {
   const note = KIND_NOTES[kind] || '';
   if (!freezing || kind === 'none') return note;
   return `${note} At or below freezing the droplets freeze on contact — expect ice on the road, `
-    + 'the windscreen and anything left outside.';
+    + 'the windshield and anything left outside.';
 }
 
 /**

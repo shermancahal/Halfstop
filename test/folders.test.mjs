@@ -13,9 +13,10 @@ import {
 import { toGPX } from '../assets/js/lib/gpx-write.js';
 import { parseGPX } from '../assets/js/lib/gpx.js';
 import { parseMapFile } from '../assets/js/lib/parse.js';
-import { iconForPin } from '../assets/js/lib/pin-icons.js';
+import { iconForPin, PIN_INK } from '../assets/js/lib/pin-icons.js';
 import { findLink } from '../assets/js/lib/parse.js';
-import { FOLDER_COLORS, COLOR_NAMES, readColor, nearestColor, inPalette } from '../assets/js/lib/folders.js';
+import { FOLDER_COLORS, COLOR_NAMES, readColor, nearestColor, inPalette, shownColor } from '../assets/js/lib/folders.js';
+import { contrastWithWhite } from '../assets/js/lib/palette.js';
 
 /** In-memory stand-in for localStorage, so tests never touch a real browser API. */
 function memoryStorage(initial = null) {
@@ -293,8 +294,8 @@ test('editItem changes the text you write, not the styling', () => {
   store.addFeatures(folder.id, [{
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [-84, 35] },
-    // A palette colour, since an import snaps to the nearest one on the way in.
-    properties: { name: 'Waypoint 214', kind: 'waypoint', color: '#0f766e', icon: 'water' },
+    // A palette color, since an import snaps to the nearest one on the way in.
+    properties: { name: 'Waypoint 214', kind: 'waypoint', color: '#16706f', icon: 'water' },
   }]);
 
   const [item] = store.get(folder.id).items;
@@ -307,7 +308,7 @@ test('editItem changes the text you write, not the styling', () => {
   assert.equal(props.name, 'Spring below the ford');
   assert.equal(props.description, 'Runs clear all summer.');
   // Styling is styleItems' job and must survive a text edit untouched.
-  assert.equal(props.color, '#0f766e');
+  assert.equal(props.color, '#16706f');
   assert.equal(props.icon, 'water');
 });
 
@@ -619,39 +620,45 @@ test('folders: a link can be named, and clearing the address clears the name', (
 });
 
 /*
- * The palette exists so a pin can be told from the one beside it on a busy
- * map, which means bold and far apart rather than tastefully related. Six of
- * the eighteen are GaiaGPS's own to the exact hex, so an import lands on a
- * swatch rather than beside one.
+ * Twelve natural colors - earth, water, woods and stone - and every one dark
+ * enough to carry the white symbol a pin is drawn with, to the 4.5:1 asked of
+ * body text. A pale color added later fails here rather than on the map.
  */
-test('colors: eighteen bold ones, including the six GaiaGPS writes', () => {
-  assert.equal(FOLDER_COLORS.length, 18);
-  assert.equal(new Set(FOLDER_COLORS).size, 18, 'and no colour is listed twice');
-  for (const hex of FOLDER_COLORS) assert.match(hex, /^#[0-9a-f]{6}$/, `${hex} is not a plain hex`);
-
-  // Counted out of the user's own exports: brown, blue, green, yellow, red, sky.
-  for (const gaia of ['#784d3e', '#2d3fc7', '#4abd32', '#ffef00', '#f42410', '#0479ff']) {
-    assert.ok(inPalette(gaia), `${gaia} has no swatch`);
+test('colors: twelve natural ones, each carrying white at 4.5:1 or better', () => {
+  assert.equal(FOLDER_COLORS.length, 12);
+  assert.equal(new Set(FOLDER_COLORS).size, 12, 'and no color is listed twice');
+  for (const hex of FOLDER_COLORS) {
+    assert.match(hex, /^#[0-9a-f]{6}$/, `${hex} is not a plain hex`);
+    assert.ok(contrastWithWhite(hex) >= 4.5, `${COLOR_NAMES[hex]} is ${contrastWithWhite(hex).toFixed(2)}:1 against white`);
   }
+  assert.equal(FOLDER_COLORS[0], PIN_INK.toLowerCase(), 'charcoal, the pin ink, comes first');
 
   // Far apart: two swatches a person cannot tell apart are one swatch and a
-  // trap. 40 is about where two circles stop reading as the same colour.
-  const gap = (a, b) => Math.hypot((a >> 16) - (b >> 16),
-    ((a >> 8) & 255) - ((b >> 8) & 255), (a & 255) - (b & 255));
+  // trap. Measured in Lab, where a distance is about what an eye sees.
+  const lab = (hex) => {
+    const n = readColor(hex);
+    const c = (v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+    const [r, g, b] = [c(n >> 16), c((n >> 8) & 255), c(n & 255)];
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+    const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
   for (let i = 0; i < FOLDER_COLORS.length; i += 1) {
     for (let j = i + 1; j < FOLDER_COLORS.length; j += 1) {
-      const apart = gap(readColor(FOLDER_COLORS[i]), readColor(FOLDER_COLORS[j]));
-      assert.ok(apart > 40, `${FOLDER_COLORS[i]} and ${FOLDER_COLORS[j]} are ${Math.round(apart)} apart`);
+      const apart = Math.hypot(...lab(FOLDER_COLORS[i]).map((v, k) => v - lab(FOLDER_COLORS[j])[k]));
+      assert.ok(apart > 18, `${COLOR_NAMES[FOLDER_COLORS[i]]} and ${COLOR_NAMES[FOLDER_COLORS[j]]} are ${Math.round(apart)} apart`);
     }
   }
 });
 
 /*
- * Gaia writes its hex in capitals and the palette is written in lower case.
- * Compared as strings those are different colours, which is why an imported
+ * GaiaGPS writes its hex in capitals and the palette is written in lower case.
+ * Compared as strings those are different colors, which is why an imported
  * pin used to open with nothing selected.
  */
-test('colors: a colour is read as a colour, not as a string', () => {
+test('colors: a color is read as a color, not as a string', () => {
   assert.equal(readColor('#784D3E'), readColor('#784d3e'));
   assert.equal(readColor('#FFF'), readColor('#ffffff'), 'three digits is six');
   assert.equal(readColor('784d3e'), readColor('#784d3e'), 'the hash is optional');
@@ -659,21 +666,34 @@ test('colors: a colour is read as a colour, not as a string', () => {
   assert.equal(readColor(''), null);
   assert.equal(readColor(null), null);
 
-  assert.ok(inPalette('#784D3E'), 'capitals are the same brown');
+  assert.ok(inPalette('#A8321E'), 'capitals are the same brick');
   assert.ok(!inPalette('#123456'));
 });
 
 /*
- * Colours from before this palette, and from exporters nobody has seen, still
- * have to land somewhere sensible when something has to choose for them.
+ * Every color a pin could have been saved with lands on the palette color a
+ * person would have picked for it: the palette before this one, GaiaGPS's
+ * own, and the bright colors of other apps, which are matched by hue rather
+ * than by how bright they are.
  */
-test('colors: anything else lands on the nearest swatch', () => {
-  assert.equal(nearestColor('#784D3E'), '#784d3e', 'an exact match is its own nearest');
-  assert.equal(nearestColor('#1d4ed8'), '#2d3fc7', 'the old blue');
-  assert.equal(nearestColor('#3f6212'), '#15803d', 'the old olive');
-  assert.equal(nearestColor('#b45309'), '#b4441f', 'the old amber');
-  assert.equal(nearestColor('#000000'), nearestColor('#010101'));
-  assert.equal(nearestColor('not a colour'), null);
+test('colors: anything else lands on the palette color of its hue', () => {
+  const expect = {
+    // GaiaGPS's red, yellow, green, sky, blue and brown.
+    '#f42410': 'Brick', '#ffef00': 'Ochre', '#4abd32': 'Fern', '#0479ff': 'Lake', '#2d3fc7': 'Lake', '#784D3E': 'Umber',
+    // The rest of the palette before this one.
+    '#b4441f': 'Brick', '#e8590c': 'Sienna', '#f59f00': 'Ochre', '#94c11f': 'Fern', '#15803d': 'Pine',
+    '#0f766e': 'Spruce', '#0369a1': 'Lake', '#06b6d4': 'Spruce', '#7e22ce': 'Heather', '#a21caf': 'Heather',
+    '#9f1239': 'Berry', '#ec4899': 'Berry',
+    // Greys by lightness, and the old open-file colors.
+    '#000000': 'Charcoal', '#808080': 'Stone', '#1d4ed8': 'Lake', '#3f6212': 'Fern', '#b45309': 'Sienna',
+  };
+  for (const [hex, name] of Object.entries(expect)) {
+    assert.equal(COLOR_NAMES[nearestColor(hex)], name, `${hex} should be ${name}`);
+  }
+  assert.equal(nearestColor('#A8321E'), '#a8321e', 'an exact match is its own nearest');
+  assert.equal(nearestColor('not a color'), null);
+  assert.equal(shownColor('#f42410'), '#a8321e', 'a stored color is drawn as its palette color');
+  assert.equal(shownColor(null, '#2a2118'), '#2a2118', 'and no color is drawn as the fallback');
 });
 
 /*
@@ -780,14 +800,14 @@ test('import: a colour lands on the nearest swatch', () => {
   const store = new FolderStore({ storage: memoryStorage(), vault: null });
   const folder = store.create('Imported');
   store.addFeatures(folder.id, [
-    // GaiaGPS's own brown, which is in the palette exactly.
-    { ...waypoint('Exact'), properties: { kind: 'waypoint', name: 'Exact', color: '#784D3E' } },
+    // A palette color, written in capitals the way GaiaGPS writes its hex.
+    { ...waypoint('Exact'), properties: { kind: 'waypoint', name: 'Exact', color: '#6E4A2C' } },
     // And something off it, which lands on the one a person would have picked.
     { ...waypoint('Near', -85), properties: { kind: 'waypoint', name: 'Near', color: '#1d4ed8' } },
     { ...waypoint('None', -86), properties: { kind: 'waypoint', name: 'None' } },
   ]);
   const colors = store.get(folder.id).items.map((item) => item.feature.properties.color);
-  assert.deepEqual(colors, ['#784d3e', '#2d3fc7', null]);
+  assert.deepEqual(colors, ['#6e4a2c', '#2b52a3', null]);
 });
 
 test('import: the folder has a say in the symbol, but only over silence', () => {

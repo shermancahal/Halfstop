@@ -747,7 +747,7 @@ test('account: being told to cancel first survives the wrapper', async () => {
 test('account: an App Store subscriber is sent to Apple, not to Stripe', async () => {
   const account = new Account(storeOf([]), {
     client: async () => failing(409, {
-      error: 'This subscription is through the App Store, so it is cancelled there: Settings, your name, Subscriptions on an iPhone or iPad.',
+      error: 'This subscription is through the App Store, so it is canceled there: Settings, your name, Subscriptions on an iPhone or iPad.',
       where: 'appstore',
     }),
     configured: () => true,
