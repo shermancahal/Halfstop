@@ -39,6 +39,10 @@ export const icons = {
   // so "save into a folder" carries the mark of the place it saves into.
   calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 10h18"/>'),
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'),
+  /* Making one, which is a different act from opening one. */
+  folderPlus: svg('<path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10.5v5"/><path d="M9.5 13h5"/>'),
+  /* Rows and columns, for the waypoint table. */
+  table: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18"/><path d="M3 14.5h18"/><path d="M9 9.5V20"/>'),
 
   /* Details-panel section marks. A panel of eight stacked headings reads as one
      wall of small capitals; a mark per section gives the eye somewhere to land

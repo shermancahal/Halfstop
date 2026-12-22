@@ -73,6 +73,26 @@ html, body { touch-action: pan-x pan-y; }
   .rail-button[aria-pressed="true"] { background: var(--chrome-hover); color: #fff; }
   .rail-button[aria-pressed="true"] svg { color: #f0a17f; }
   /* A bar at the rail's edge marks which one the panel is showing. */
+  /* The open tab's own actions, smaller, under a line. */
+  .rail-actions {
+    display: flex; flex-direction: column; gap: 2px;
+    margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--chrome-line);
+  }
+  .rail-actions[hidden] { display: none; }
+  .rail-action {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    width: 100%; padding: 8px 2px 7px;
+    background: none; border: 0; border-radius: 10px;
+    font: inherit; font-size: .66rem; font-weight: 600; line-height: 1.15; text-align: center;
+    color: var(--chrome-ink-2); cursor: pointer;
+    transition: background-color .12s ease, color .12s ease;
+  }
+  .rail-action svg { width: 20px; height: 20px; flex: none; }
+  .rail-action:hover:not(:disabled) { background: var(--chrome-hover); color: var(--chrome-ink); }
+  .rail-action:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+  .rail-action:disabled { opacity: .45; cursor: default; }
+  /* The panel's copies, while the rail is the place for them. */
+  .app .rail-mirrored { display: none; }
   .rail-button[aria-pressed="true"]::before {
     content: ''; position: absolute; left: -8px; top: 12px; bottom: 12px;
     width: 3px; border-radius: 0 3px 3px 0; background: var(--clay);
@@ -2742,6 +2762,8 @@ html, body { touch-action: pan-x pan-y; }
 .files-block > summary::before { content: '+ '; color: var(--ink-3); }
 .files-block[open] > summary::before { content: '– '; }
 .files-block[open] > summary { margin-bottom: 11px; }
+/* What the block is for: looking at a file, not saving it. */
+.files-hint { margin: 0 0 10px; }
 
 /*
  * The Details panel's own gutter.

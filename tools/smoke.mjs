@@ -192,7 +192,10 @@ fire(e,a){[...(this._h[e]||[])].forEach(f=>f(a))}}
 class Bounds{constructor(w,s,e,n){this.w=w;this.s=s;this.e=e;this.n=n}
 getWest(){return this.w}getSouth(){return this.s}getEast(){return this.e}getNorth(){return this.n}
 extend(){return this}isEmpty(){return false}}
-class Src{constructor(d){this._d=d}setData(d){this._d=d}}
+// Keeps what it was added with, so a check can see a source that groups pins,
+// and answers the question a tap on a group asks.
+class Src{constructor(d,o){this._d=d;this._o=o||{}}setData(d){this._d=d}
+getClusterExpansionZoom(){return Promise.resolve(11)}}
 // Mounted the way GL mounts it: a .maplibregl-popup container carrying the
 // maxWidth the app asked for, with the card inside a .maplibregl-popup-content.
 // Bare on the body it was as wide as the window, so every card under test laid
@@ -252,7 +255,7 @@ box.appendChild(n)}}return this}getCanvas(){return{style:{}}}getContainer(){retu
 addImage(i,d){if(!this._ready)throw new Error('Style is not done loading');this._img.set(i,d)}
 removeImage(i){this._img.delete(i)}
 hasImage(i){return this._img.has(i)}imageIds(){return [...this._img.keys()]}
-addSource(i,c){this._s.set(i,new Src(c.data))}getSource(i){return this._s.get(i)}removeSource(i){this._s.delete(i)}
+addSource(i,c){this._s.set(i,new Src(c.data,c))}getSource(i){return this._s.get(i)}removeSource(i){this._s.delete(i)}
 addLayer(l,b){if(b&&!this._l.has(b))throw new Error('before missing '+b);this._l.set(l.id,l)}
 getLayer(i){return this._l.get(i)}removeLayer(i){this._l.delete(i)}layerIds(){return [...this._l.keys()]}
 moveLayer(){}
@@ -822,8 +825,11 @@ const state = () => page.evaluate(() => {
   const map = window.__map;
   const ids = map.layerIds();
   return {
-    folderFeatures: map.getSource('folders')?._d?.features?.length ?? null,
-    folderPoints: (map.getSource('folders')?._d?.features || []).filter((f) => f.geometry?.type === 'Point').length,
+    // Pins and tracks are two sources now: the map can only group a source of points.
+    folderFeatures: map.getSource('folders') && map.getSource('folder-pins')
+      ? (map.getSource('folders')._d?.features?.length ?? 0) + (map.getSource('folder-pins')._d?.features?.length ?? 0)
+      : null,
+    folderPoints: (map.getSource('folder-pins')?._d?.features || []).filter((f) => f.geometry?.type === 'Point').length,
     folderLines: (map.getSource('folders')?._d?.features || []).filter((f) => /Line/.test(f.geometry?.type || '')).length,
     folderLayers: ids.filter((id) => id.startsWith('folders')).length,
     documentLayers: ids.filter((id) => /-point$|-line$/.test(id)
@@ -831,6 +837,12 @@ const state = () => page.evaluate(() => {
     regionLayers: ids.filter((id) => id.startsWith('region')).length,
   };
 });
+
+check('signed out, the Folders tab says folders are kept on this device',
+  await page.evaluate(() => {
+    const note = document.getElementById('folder-storage-note');
+    return Boolean(note && !note.hidden && /kept on this device until you sign in/.test(note.textContent));
+  }), true);
 
 console.log('\nImport a file and file it into a folder');
 await page.setInputFiles('#file-input', FIXTURE);
@@ -862,6 +874,73 @@ const openFilePins = await page.evaluate(() => {
   };
 });
 check('an open file draws its waypoints with a symbol', openFilePins.icon, true);
+
+console.log('\nPins that crowd are drawn as numbered groups');
+const grouping = await page.evaluate(() => {
+  const map = window.__map;
+  const ids = [...map._s.keys()];
+  const filePins = ids.find((id) => /^data-.*-pins$/.test(id));
+  const layer = (id) => map._l.get(id) || null;
+  return {
+    saved: map.getSource('folder-pins')?._o?.cluster ?? null,
+    tracks: map.getSource('folders')?._o?.cluster ?? false,
+    tracksHoldNoPins: (map.getSource('folders')?._d?.features || []).every((f) => f.geometry?.type !== 'Point'),
+    file: filePins ? map.getSource(filePins)._o.cluster : null,
+    groupFilter: layer('folders-cluster')?.filter ?? null,
+    groupImage: layer('folders-cluster')?.layout?.['icon-image']?.[1] ?? null,
+    pinFilter: JSON.stringify(layer('folders-point')?.filter ?? null),
+    fileGroup: ids.length ? [...map._l.keys()].some((id) => /-cluster$/.test(id) && !id.startsWith('folders')) : false,
+  };
+});
+check('saved pins are in a source the map groups', grouping.saved, true);
+check('and tracks are not handed to the grouping', grouping.tracks, false);
+check('the track source holds no pins', grouping.tracksHoldNoPins, true);
+check("an open file's waypoints group too", grouping.file, true);
+check('a layer draws the groups', JSON.stringify(grouping.groupFilter), JSON.stringify(['has', 'point_count']));
+check('as a numbered badge image', grouping.groupImage, 'group-badge-');
+check('single pins leave the groups to it', grouping.pinFilter.includes('["!",["has","point_count"]]'), true);
+check('and so does the open file', grouping.fileGroup, true);
+
+// The badge is drawn on request, the way pin symbols are.
+const badge = await page.evaluate(() => {
+  window.__map.fire('styleimagemissing', { id: 'group-badge-12' });
+  window.__map.fire('styleimagemissing', { id: 'group-badge-1.2k' });
+  const small = window.__map._img.get('group-badge-12');
+  const big = window.__map._img.get('group-badge-1.2k');
+  return { small: small?.width ?? 0, big: big?.width ?? 0 };
+});
+check('a group badge is drawn when the map asks for it', badge.small > 0, true);
+check('and a bigger group is a bigger badge', badge.big > badge.small, true);
+
+// A tap on a group zooms in to where it comes apart, and drops no pin.
+const groupTap = await page.evaluate(async () => {
+  const map = window.__map;
+  const before = { z: map._z, c: map._c };
+  map._z = 8;
+  const group = {
+    layer: { id: 'folders-cluster' }, source: 'folder-pins',
+    properties: { cluster: true, cluster_id: 4, point_count: 12, point_count_abbreviated: '12' },
+    geometry: { type: 'Point', coordinates: [-84.1, 35.9] },
+  };
+  window.__rendered = [group];
+  const tap = { pointerType: 'mouse' };
+  const event = { features: [group], point: { x: 300, y: 300 }, lngLat: { lng: -84.1, lat: 35.9 }, originalEvent: tap };
+  map.fire('click:folders-cluster', event);
+  map.fire('click', event);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const result = {
+    zoom: map.getZoom(), center: map.getCenter(),
+    dropped: document.querySelectorAll('.drop-pin').length,
+    card: document.querySelectorAll('.maplibregl-popup').length,
+  };
+  window.__rendered = [];
+  map._z = before.z;
+  map._c = before.c;
+  return result;
+});
+check('a tap on a group zooms in until it comes apart', groupTap.zoom, 11);
+check('centered on the group', [groupTap.center.lng, groupTap.center.lat], [-84.1, 35.9]);
+check('and drops no pin there', groupTap.dropped, 0);
 // Bigger as you zoom in: at street zoom the symbol matters most, and it was
 // the same sixteen pixels there as on a state-wide view.
 const pinGrowth = await page.evaluate(() => {
@@ -964,7 +1043,38 @@ check('and unfolds again', await page.locator(`.folder[data-folder="${firstFolde
 const folderIds = () => page.locator('#folder-list .folder').evaluateAll(
   (nodes) => nodes.map((node) => node.dataset.folder));
 const beforeNew = await folderIds();
-await page.locator('#new-folder').click();
+/*
+ * On a wide screen New folder, New trip and Import are on the rail, under
+ * Folders and a line, and the panel's own row of them is hidden while they
+ * are. Each presses the panel's button, so what they do is tested below
+ * through the rail.
+ */
+const railFolders = await page.evaluate(() => ({
+  actions: [...document.querySelectorAll('#rail-actions .rail-action')].map((node) => node.textContent.trim()),
+  marked: [...document.querySelectorAll('#rail-actions .rail-action')].every((node) => node.querySelector('svg')),
+  shown: !document.getElementById('rail-actions').hidden,
+  panelRow: getComputedStyle(document.querySelector('#tab-folders .folder-actions')).display,
+}));
+check('with Folders open, the rail carries its actions', railFolders.actions, ['New folder', 'New trip', 'Import']);
+check('each with a mark', railFolders.marked, true);
+check('under a line, below the four tabs', railFolders.shown, true);
+check("and the panel's copies are hidden while the rail has them", railFolders.panelRow, 'none');
+// Narrower than the rail's breakpoint the panel keeps its own buttons.
+await page.setViewportSize({ width: 900, height: 900 });
+await page.waitForTimeout(250);
+check('without a rail, the panel keeps its buttons', await page.evaluate(() => [
+  getComputedStyle(document.querySelector('#tab-folders .folder-actions')).display,
+  getComputedStyle(document.getElementById('open-table')).display,
+].includes('none')), false);
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.waitForTimeout(250);
+await showTab('layers');
+await page.waitForTimeout(200);
+check('Layers has no actions of its own, so the line goes too',
+  await page.locator('#rail-actions').isHidden(), true);
+await showTab('folders');
+await page.waitForTimeout(200);
+await page.locator('#rail-actions .rail-action', { hasText: 'New folder' }).click();
 await page.waitForTimeout(400);
 const child = (await folderIds()).find((id) => !beforeNew.includes(id));
 const parent = beforeNew[0];
@@ -1171,7 +1281,7 @@ await shot(page.locator('.style-editor .swatch-row'), 'colour-row');
 
 await page.keyboard.press('Escape');
 await shot(page.locator('#folder-list .folder').first(), 'folder-row');
-check('folder layers present', afterImport.folderLayers, 5);
+check('folder layers present', afterImport.folderLayers, 6);
 check('document layers present', afterImport.documentLayers > 0, true);
 
 /*
@@ -1184,6 +1294,10 @@ check('document layers present', afterImport.documentLayers > 0, true);
  * button that opens the old picker would answer an empty tab with an error
  * toast, which is how it came to be hidden the first time.
  */
+// Measured where the panel shows its own row of them: on a wide screen the
+// rail has them instead, and the row is hidden.
+await page.setViewportSize({ width: 900, height: 900 });
+await page.waitForTimeout(250);
 await showTab('folders');
 await page.waitForTimeout(200);
 // Scoped to the tab: the offline panel builds a .folder-actions of its own.
@@ -1204,6 +1318,10 @@ check('New folder and New trip share a line', actions[0].top === actions[1].top,
 check('and Import has the next to itself', actions[2].top > actions[1].top, true);
 check('with every word intact', actions.filter((a) => a.clipped).map((a) => a.label), []);
 await shot(page.locator('#tab-folders .folder-actions'), 'folder-actions');
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.waitForTimeout(250);
+await showTab('folders');
+await page.waitForTimeout(200);
 
 /*
  * Filing an already-open file happens on that file's own row.
@@ -1213,6 +1331,9 @@ await shot(page.locator('#tab-folders .folder-actions'), 'folder-actions');
  */
 await page.locator('#files-block > summary').click();
 await page.waitForTimeout(200);
+// It was taken for an import. It opens a file to look at, and says so.
+check('Files on the map says it shows a file without saving it',
+  /without saving it/.test(await page.locator('#files-block .files-hint').innerText()), true);
 const fileRow = page.locator('#loaded-list .map-entry').first();
 check('an open file offers to file itself into a folder',
   await fileRow.locator('[title="File this into a folder"]').count(), 1);
@@ -2691,6 +2812,10 @@ if (!external) {
   });
   // First, so that when the card is wrong the complaint under it is in the log.
   check('a clean sign-in has nothing to complain about', card.hints, []);
+  // Signed in, the folders sync, so the Folders tab does not say they are
+  // kept on this device alone.
+  check('signed in, the Folders tab says nothing about this device only',
+    await signed.evaluate(() => document.getElementById('folder-storage-note')?.hidden), true);
   /*
    * Who you are, one way in, and what this session is doing. Nothing else.
    *
@@ -3472,7 +3597,9 @@ console.log('\nEdit on a waypoint opens the editor, even from a folded folder');
   await page.waitForTimeout(400);
   await page.locator('.waypoint-card').first().click();
   await page.waitForTimeout(700);
-  await page.locator('#tab-details button').filter({ hasText: /^Edit$/ }).first()
+  await showTab('details');
+  await page.waitForTimeout(300);
+  await page.locator('#rail-actions .rail-action').filter({ hasText: /^Edit$/ }).first()
     .click()
     .catch(() => {});
   await page.waitForTimeout(700);
@@ -4000,7 +4127,20 @@ await page.waitForTimeout(700);
 await page.evaluate(() => document.querySelectorAll('.maplibregl-popup, .mapboxgl-popup').forEach((node) => node.remove()));
 await showTab('details');
 await page.waitForTimeout(300);
-await page.locator('#details-body button', { hasText: /^Edit$/ }).first().click();
+/*
+ * A saved pin's own actions are on the rail under Details: zoom, edit, share
+ * and the two ways to add photos. The panel keeps its photo strip but not the
+ * buttons, which the rail now has.
+ */
+const railDetails = await page.evaluate(() => ({
+  actions: [...document.querySelectorAll('#rail-actions .rail-action')].map((node) => node.textContent.trim()),
+  panelButtons: [...document.querySelectorAll('#details-body [data-rail]')]
+    .filter((node) => node.offsetParent !== null).length,
+}));
+check('with a saved pin in Details, the rail carries its actions',
+  railDetails.actions, ['Zoom to', 'Edit', 'Share', 'Add photos', 'Take photo']);
+check("and the panel's copies are hidden while it does", railDetails.panelButtons, 0);
+await page.locator('#rail-actions .rail-action', { hasText: /^Edit$/ }).first().click();
 await page.waitForTimeout(600);
 const pastFold = await page.evaluate((id) => {
   const row = [...document.querySelectorAll(`.folder[data-folder="${id}"] .folder-item`)]
@@ -4663,7 +4803,12 @@ check('and it shuts again', await page.locator('.maplibregl-popup, .mapboxgl-pop
  */
 await showTab('waypoints');
 await page.waitForTimeout(300);
-await page.locator('#open-table').click();
+check('with Waypoints open, the rail offers the table',
+  await page.locator('#rail-actions .rail-action').allTextContents().then((all) => all.map((t) => t.trim())),
+  ['Edit as table']);
+check("and the panel's table button is hidden while it does",
+  await page.locator('#open-table').isVisible(), false);
+await page.locator('#rail-actions .rail-action', { hasText: 'Edit as table' }).click();
 await page.waitForTimeout(500);
 check('the table opens over the map', await page.locator('#table-editor').isVisible(), true);
 const columns = await page.locator('#table-editor thead th').evaluateAll(
@@ -5520,7 +5665,7 @@ await page.waitForTimeout(300);
 console.log('\nA trip is a folder with dates on it');
 await showTab('folders');
 await page.waitForTimeout(300);
-await page.click('#new-trip');
+await page.locator('#rail-actions .rail-action', { hasText: 'New trip' }).click();
 await page.waitForTimeout(500);
 
 const trip = await page.evaluate(() => {

@@ -39,6 +39,10 @@ import {
   PIN_ICONS, DEFAULT_PIN_ICON, pinIconGroups, pinIconSVG, pinImageId, registerPinImages, rasterizePinIcon, pinColorFor, searchPinIcons, getPinIcon,
   PIN_INK, resolvePinIconId,
 } from './lib/pin-icons.js';
+import {
+  PIN_CLUSTER_OPTIONS, IS_CLUSTER, NOT_CLUSTER, CLUSTER_IMAGE, CLUSTER_IMAGE_PREFIX, splitPins,
+  rasterizeClusterBadge, expansionZoom,
+} from './lib/pin-clusters.js';
 import { toGPX } from './lib/gpx-write.js';
 import {
   TRIP_DEFAULTS, planTrip, optimiseOrder, spellHours,
@@ -74,8 +78,8 @@ import {
 } from './lib/rv.js';
 import { directionsFor, googleTripURL, GOOGLE_WAYPOINT_LIMIT } from './lib/directions.js';
 import {
-  runtimeLayers, runtimeSources, IS_LINE, IS_POLY, IS_POINT,
-  FOLDER_SOURCE, REGION_SOURCE, LIGHT_SOURCE, STORM_SOURCE, STORM_ARROW_IMAGE, TRIP_SOURCE,
+  runtimeLayers, runtimeSources, runtimeSourceOptions, IS_LINE, IS_POLY, IS_POINT,
+  FOLDER_SOURCE, FOLDER_PIN_SOURCE, REGION_SOURCE, LIGHT_SOURCE, STORM_SOURCE, STORM_ARROW_IMAGE, TRIP_SOURCE,
 } from './lib/runtime-layers.js';
 import {
   landManager, forecast, weatherClass, publicLand, elevation, skyCover, fogIngredients,
@@ -321,6 +325,9 @@ const state = {
   interactiveLayers: new Set(),
   /** Layer ids whose pointer handlers are on the map already - see bindFeatureInteractions. */
   boundLayers: new Set(),
+  // Layers of numbered pin groups. A tap on one opens the group; nothing else
+  // under the finger answers it.
+  clusterLayers: new Set(),
   /** Set once the out-of-range glyph warning has been logged, to log it once. */
   warnedGlyphRange: false,
   /** Two-letter code for the state under the map centre, for route shields. */
@@ -485,8 +492,10 @@ const availableBasemaps = () => BASEMAPS.filter((basemap) => {
 const sourceIdFor = (key) => `data-${key}`;
 const layerIdsFor = (key) => [
   `${key}-fill`, `${key}-fill-line`, `${key}-line-casing`, `${key}-line`, `${key}-point-halo`, `${key}-point`,
-  `${key}-point-icon`,
+  `${key}-point-icon`, `${key}-cluster`,
 ];
+// An open file's waypoints, apart from its tracks and areas, so they can be grouped.
+const pinSourceIdFor = (key) => `data-${key}-pins`;
 
 
 /*
@@ -594,6 +603,7 @@ const PIN_ICON_SIZE = ['interpolate', ['linear'], ['zoom'], 8, 0.42, 10, 0.54, 1
 
 const FOLDER_LAYERS = [
   'folders-line-casing', 'folders-line', 'folders-point-halo', 'folders-point', 'folders-point-icon',
+  'folders-cluster',
 ];
 
 
@@ -751,13 +761,7 @@ async function main() {
   wirePanel();
   wireFolders();
   wireDropzone();
-  if (!state.folders.storage) {
-    const note = document.getElementById('folder-storage-note');
-    if (note) {
-      note.textContent = 'This browser is not allowing site storage, so folders will be lost when you '
-        + 'close the tab. Export anything you want to keep as GPX.';
-    }
-  }
+  renderStorageNote();
 
   /*
    * The URL is read before the engine is loaded, because the basemap decides
@@ -1359,6 +1363,7 @@ function cacheDom() {
   dom.newFolder = document.getElementById('new-folder');
   dom.newTrip = document.getElementById('new-trip');
   dom.importIntoFolder = document.getElementById('import-into-folder');
+  dom.railActions = document.getElementById('rail-actions');
   dom.dropTarget = document.getElementById('drop-target');
   dom.importAsk = document.getElementById('import-ask');
   /*
@@ -1889,6 +1894,62 @@ function syncRail() {
   for (const button of document.querySelectorAll('.rail-button')) {
     button.setAttribute('aria-pressed', String(button.dataset.tab === open));
   }
+  renderRailActions();
+}
+
+/*
+ * What the open tab can do, on the rail under a line.
+ *
+ * Folders makes folders and trips and imports files; Waypoints opens the
+ * table; a saved pin in Details is zoomed to, edited, shared and given
+ * photos. Those were buttons at the top of each tab, so reaching one meant
+ * opening the tab and then finding it. On the rail they sit under the tab's
+ * own button, one press from the map.
+ *
+ * Each one presses the panel's own button rather than repeating what it
+ * does, so there is one implementation of New trip, not two. The panel's
+ * copies are hidden while the rail is on screen and come back where the
+ * screen is too narrow for a rail.
+ */
+const RAIL_ACTIONS = {
+  folders: [
+    { label: 'New folder', icon: 'folderPlus', target: () => dom.newFolder },
+    { label: 'New trip', icon: 'calendar', target: () => dom.newTrip },
+    { label: 'Import', icon: 'upload', target: () => dom.importIntoFolder },
+  ],
+  waypoints: [
+    { label: 'Edit as table', icon: 'table', target: () => dom.openTable },
+  ],
+  details: [
+    { label: 'Zoom to', icon: 'crosshair', target: () => dom.details?.querySelector('[data-rail="zoom"]') },
+    { label: 'Edit', icon: 'pencil', target: () => dom.details?.querySelector('[data-rail="edit"]') },
+    { label: 'Share', icon: 'share', target: () => dom.details?.querySelector('[data-rail="share"]') },
+    { label: 'Add photos', icon: 'image', target: () => dom.details?.querySelector('[data-rail="photos"]') },
+    { label: 'Take photo', icon: 'camera', target: () => dom.details?.querySelector('[data-rail="camera"]') },
+  ],
+};
+
+function renderRailActions() {
+  const box = dom.railActions;
+  if (!box) return;
+  const actions = (RAIL_ACTIONS[openTabName()] || [])
+    .map((action) => ({ ...action, node: action.target() }))
+    .filter((action) => action.node);
+  box.replaceChildren(...actions.map((action) => {
+    const button = el('button', {
+      class: 'rail-action', type: 'button',
+      title: action.node.title || action.label,
+      html: `${icons[action.icon]}<span>${escapeHTML(action.label)}</span>`,
+      // Looked up again on the press: Details redraws its buttons whenever
+      // the pin changes, and the one found when the rail was drawn may be gone.
+      onclick: () => action.target()?.click(),
+    });
+    button.dataset.rail = action.label;
+    // A photo button is off on a plan without photos; so is its rail copy.
+    button.disabled = Boolean(action.node.disabled);
+    return button;
+  }));
+  box.hidden = !actions.length;
 }
 
 /*
@@ -3268,7 +3329,7 @@ function exposeWaypointInspector() {
 
     return {
       ...report,
-      sourceExists: Boolean(source),
+      sourceExists: Boolean(source && state.map.getSource(FOLDER_PIN_SOURCE)),
       featuresForTheMap: data.features.length,
       featuresInView: inView,
       layersPresent: `${layers.length} of ${FOLDER_LAYERS.length}`,
@@ -3324,7 +3385,9 @@ function healMissingImages() {
       }
 
       let data = null;
-      if (id.startsWith('pin-')) {
+      if (id.startsWith(CLUSTER_IMAGE_PREFIX)) {
+        data = rasterizeClusterBadge(id.slice(CLUSTER_IMAGE_PREFIX.length), { pixelRatio: 2 });
+      } else if (id.startsWith('pin-')) {
         data = rasterizePinIcon(id.slice('pin-'.length), { pixelRatio: 2 });
       } else if (id === STORM_ARROW_IMAGE) {
         data = rasterizeStormArrow({ pixelRatio: 2 });
@@ -3462,7 +3525,7 @@ function keepAppLayersAlive() {
 
   const check = () => {
     if (repairing || !styleReady()) return;
-    if (state.map.getSource(FOLDER_SOURCE)) return;
+    if (state.map.getSource(FOLDER_SOURCE) && state.map.getSource(FOLDER_PIN_SOURCE)) return;
 
     repairing = true;
     console.warn('[map] the app layers went missing after a style change; rebuilding them.');
@@ -7893,7 +7956,7 @@ function addAppLayers() {
 
   const empty = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
   for (const id of runtimeSources()) {
-    if (!state.map.getSource(id)) state.map.addSource(id, empty);
+    if (!state.map.getSource(id)) state.map.addSource(id, { ...empty, ...runtimeSourceOptions(id) });
   }
 
   // The definitions live in lib/runtime-layers.js so the validator can read
@@ -7931,10 +7994,21 @@ function documentData(entry) {
   };
 }
 
+/** A file's drawing split the way its two sources hold it: waypoints apart, to be grouped. */
+function documentParts(entry) {
+  const { pins, rest } = splitPins(documentData(entry).features);
+  return {
+    shapes: { type: 'FeatureCollection', features: rest },
+    pins: { type: 'FeatureCollection', features: pins },
+  };
+}
+
 function markFiled(entry) {
   entry.filed = true;
   try {
-    state.map?.getSource(sourceIdFor(entry.key))?.setData(documentData(entry));
+    const parts = documentParts(entry);
+    state.map?.getSource(sourceIdFor(entry.key))?.setData(parts.shapes);
+    state.map?.getSource(pinSourceIdFor(entry.key))?.setData(parts.pins);
   } catch (error) {
     console.warn('[map] could not take filed waypoints off the file layer:', error.message);
   }
@@ -7943,12 +8017,17 @@ function markFiled(entry) {
 function addDocumentLayers(entry) {
   if (!styleReady()) { whenStyleReady(() => addDocumentLayers(entry)); return; }
   const sourceId = sourceIdFor(entry.key);
-  if (!state.map.getSource(sourceId)) {
-    state.map.addSource(sourceId, { type: 'geojson', data: documentData(entry) });
+  const pinSourceId = pinSourceIdFor(entry.key);
+  if (!state.map.getSource(sourceId) || !state.map.getSource(pinSourceId)) {
+    const parts = documentParts(entry);
+    if (!state.map.getSource(sourceId)) state.map.addSource(sourceId, { type: 'geojson', data: parts.shapes });
+    if (!state.map.getSource(pinSourceId)) {
+      state.map.addSource(pinSourceId, { type: 'geojson', data: parts.pins, ...PIN_CLUSTER_OPTIONS });
+    }
   }
 
   const color = ['coalesce', ['get', 'color'], entry.color];
-  const [fill, fillLine, casing, line, halo, point, pointIcon] = layerIdsFor(entry.key);
+  const [fill, fillLine, casing, line, halo, point, pointIcon, group] = layerIdsFor(entry.key);
 
   if (!state.map.getLayer(fill)) {
     state.map.addLayer({
@@ -7994,43 +8073,10 @@ function addDocumentLayers(entry) {
    * what tells two open files apart, where a saved pin wears ink.
    */
   registerPinImages(state.map);
-
-  if (!state.map.getLayer(halo)) {
-    state.map.addLayer({
-      id: halo, type: 'circle', source: sourceId, filter: IS_POINT,
-      paint: {
-        'circle-radius': PIN_HALO_RADIUS,
-        'circle-color': 'rgba(255,255,255,0.95)',
-        'circle-stroke-width': 1,
-        'circle-stroke-color': 'rgba(0,0,0,0.14)',
-      },
-    });
-  }
-  if (!state.map.getLayer(point)) {
-    state.map.addLayer({
-      id: point, type: 'circle', source: sourceId, filter: IS_POINT,
-      paint: {
-        'circle-radius': PIN_DISC_RADIUS,
-        'circle-color': ['coalesce', ['get', 'pinColor'], shownColor(entry.color, PIN_INK)],
-        'circle-stroke-width': 0,
-      },
-    });
-    bindFeatureInteractions(point);
-  }
-  if (!state.map.getLayer(pointIcon)) {
-    state.map.addLayer({
-      id: pointIcon, type: 'symbol', source: sourceId, filter: IS_POINT,
-      layout: {
-        'icon-image': ['concat', 'pin-', ['coalesce', ['get', 'icon'], DEFAULT_PIN_ICON]],
-        'icon-size': PIN_ICON_SIZE,
-        // Never dropped for collision: a waypoint you cannot see is worse than
-        // two that overlap.
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-      },
-    });
-    bindFeatureInteractions(pointIcon);
-  }
+  addPinLayers({
+    source: pinSourceId, halo, point, icon: pointIcon, group,
+    color: ['coalesce', ['get', 'pinColor'], shownColor(entry.color, PIN_INK)], iconProp: 'icon',
+  });
   if (!entry.bound) {
     bindFeatureInteractions(line);
     bindFeatureInteractions(fillLine);
@@ -8042,8 +8088,10 @@ function addDocumentLayers(entry) {
 
 function removeDocumentLayers(key) {
   for (const id of layerIdsFor(key)) if (state.map.getLayer(id)) state.map.removeLayer(id);
-  const sourceId = sourceIdFor(key);
-  if (state.map.getSource(sourceId)) state.map.removeSource(sourceId);
+  for (const sourceId of [sourceIdFor(key), pinSourceIdFor(key)]) {
+    if (state.map.getSource(sourceId)) state.map.removeSource(sourceId);
+  }
+  state.clusterLayers.delete(`${key}-cluster`);
 }
 
 function applyVisibility() {
@@ -8188,6 +8236,7 @@ function bindFeatureInteractions(layerId, { popup = true } = {}) {
     const feature = event.features?.[0];
     if (!feature) return;
     if (cardHeld()) return;
+    if (clusterUnder(event.point)) return;
     /*
      * One card per tap, and the saved copy's card.
      *
@@ -8206,6 +8255,49 @@ function bindFeatureInteractions(layerId, { popup = true } = {}) {
     const chosen = hits.find((hit) => hit.properties?.itemId) || hits[0] || feature;
     if (tap) state.claimedTap = tap;
     showFeaturePopup(chosen, event.lngLat);
+  });
+}
+
+/** The numbered group under a point, if there is one. */
+function clusterUnder(point) {
+  const live = [...state.clusterLayers].filter((id) => state.map.getLayer(id));
+  if (!live.length || !point) return null;
+  return state.map.queryRenderedFeatures(point, { layers: live })
+    .find((hit) => live.includes(hit.layer?.id)) || null;
+}
+
+/**
+ * A tap on a numbered group zooms in until it comes apart.
+ *
+ * The engine says at which zoom the group first splits; the map eases there,
+ * centered on the group. Bound once per layer id for the life of the page,
+ * for the reason bindFeatureInteractions gives.
+ */
+function bindClusterInteractions(layerId, sourceId) {
+  state.clusterLayers.add(layerId);
+  if (state.boundLayers.has(layerId)) return;
+  state.boundLayers.add(layerId);
+  state.map.on('mouseenter', layerId, () => { state.map.getCanvas().style.cursor = 'pointer'; });
+  state.map.on('mouseleave', layerId, () => { state.map.getCanvas().style.cursor = ''; });
+  state.map.on('click', layerId, (event) => {
+    const feature = event.features?.[0];
+    if (!feature || cardHeld()) return;
+    const tap = event.originalEvent;
+    if (tap && state.claimedTap === tap) return;
+    if (tap) state.claimedTap = tap;
+    openCluster(feature, typeof sourceId === 'function' ? sourceId() : sourceId);
+  });
+}
+
+async function openCluster(feature, sourceId) {
+  const here = state.map.getZoom();
+  const zoom = await expansionZoom(state.map.getSource(sourceId), feature.properties?.cluster_id, here + 2);
+  const [lng, lat] = feature.geometry?.coordinates || [];
+  state.map.easeTo({
+    ...(Number.isFinite(lng) && Number.isFinite(lat) ? { center: [lng, lat] } : {}),
+    // Always at least one step in, so a tap is never a no-op, and never past
+    // where every pin stands alone.
+    zoom: Math.min(Math.max(zoom, here + 1), PIN_CLUSTER_OPTIONS.clusterMaxZoom + 1),
   });
 }
 
@@ -8248,6 +8340,7 @@ function wireMapClicks() {
      * the pin's own card. The pin's handler is the one with Edit and Remove
      * on it; the identify card is for ground nobody has marked.
      */
+    if (clusterUnder(event.point)) return;
     const live = [...state.interactiveLayers].filter((id) => state.map.getLayer(id));
     const hits = live.length ? state.map.queryRenderedFeatures(event.point, { layers: live }) : [];
     if (hits.some((hit) => live.includes(hit.layer?.id))) return;
@@ -10198,6 +10291,11 @@ function documentSummary(doc) {
 /* ------------------------------------------------------------------ details tab */
 
 function renderDetailsTab() {
+  drawDetailsTab();
+  renderRailActions();
+}
+
+function drawDetailsTab() {
   dom.details.replaceChildren();
 
   const pin = selectedPinRecord();
@@ -10221,6 +10319,12 @@ function renderDetailsTab() {
   }
 
   renderDocumentDetails(entry);
+}
+
+/** Mark a Details button as one the rail mirrors. */
+function railMarked(name, button) {
+  button.dataset.rail = name;
+  return button;
 }
 
 function selectedPinRecord() {
@@ -10504,11 +10608,12 @@ function renderPinDetails(folder, item) {
       ]),
     ]),
     props.description ? linkedText(props.description, 'pin-description') : null,
-    el('div', { class: 'picker-row', style: 'margin-top:11px' }, [
-      labelledButton(icons.crosshair, 'Zoom to', {
+    el('div', { class: 'picker-row rail-mirrored', style: 'margin-top:11px' }, [
+      railMarked('zoom', labelledButton(icons.crosshair, 'Zoom to', {
         title: 'Center the map on this waypoint',
         onclick: () => focusFolderItem(item, folder.id),
-      }),
+      })),
+      railMarked('edit', 
       labelledButton(icons.pencil, 'Edit', {
         title: 'Change the name, note, icon or color',
         onclick: () => {
@@ -10542,7 +10647,7 @@ function renderPinDetails(folder, item) {
           }
           openStyleEditor(folder, [item.id], row);
         },
-      }),
+      })),
       /*
        * The link carries the place, not the pin.
        *
@@ -10552,10 +10657,10 @@ function renderPinDetails(folder, item) {
        * is their decision, and the Save button is already there when they make
        * it.
        */
-      labelledButton(icons.share, 'Share', {
+      railMarked('share', labelledButton(icons.share, 'Share', {
         title: 'Send somebody a link that opens the map on this waypoint',
         onclick: () => sharePin(props, item.feature.geometry.coordinates),
-      }),
+      })),
     ]),
   ]));
 
@@ -10570,8 +10675,9 @@ function renderPinDetails(folder, item) {
    * actually is: on the card for the pin, with the camera one tap away.
    */
   {
-    const section = el('div', { class: 'panel-section' });
     const photos = props.photos || [];
+    // With no photos the section is only its buttons, and the rail has those.
+    const section = el('div', { class: `panel-section${photos.length ? '' : ' rail-mirrored'}` });
     section.append(sectionTitle(photos.length ? `Photos (${photos.length})` : 'Photos', icons.image));
 
     const strip = el('div', { class: 'photo-strip' });
@@ -10605,7 +10711,7 @@ function renderPinDetails(folder, item) {
     const mayAdd = allowed('pinPhotos');
     const redraw = () => renderDetailsTab();
 
-    const addButton = labelledButton(icons.folder, 'Add photos', {
+    const addButton = labelledButton(icons.image, 'Add photos', {
       title: mayAdd ? 'Add photos from this device' : lockedBecause('pinPhotos'),
     });
     const cameraButton = labelledButton(icons.camera, 'Take one', {
@@ -10613,6 +10719,8 @@ function renderPinDetails(folder, item) {
     });
     addButton.disabled = !mayAdd;
     cameraButton.disabled = !mayAdd;
+    railMarked('photos', addButton);
+    railMarked('camera', cameraButton);
     const onBusy = (working) => {
       addButton.disabled = working || !mayAdd;
       cameraButton.disabled = working || !mayAdd;
@@ -10625,7 +10733,7 @@ function renderPinDetails(folder, item) {
     cameraButton.addEventListener('click', () => fromCamera.click());
 
     section.append(fromFiles, fromCamera,
-      el('div', { class: 'picker-row', style: 'margin-top:8px' }, [addButton, cameraButton]));
+      el('div', { class: 'picker-row rail-mirrored', style: 'margin-top:8px' }, [addButton, cameraButton]));
 
     // How a picture is resized is in the FAQ, not under the buttons.
 
@@ -11218,7 +11326,12 @@ function featureSection(title, features, entry) {
 
 function focusFeature(feature) {
   if (feature.geometry?.type === 'Point') {
-    state.map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(state.map.getZoom(), 13), duration: 600 });
+    // Past the last zoom that groups pins, so the one asked for is drawn on its own.
+    state.map.easeTo({
+      center: feature.geometry.coordinates,
+      zoom: Math.max(state.map.getZoom(), PIN_CLUSTER_OPTIONS.clusterMaxZoom + 1),
+      duration: 600,
+    });
     showFeaturePopup(feature, feature.geometry.coordinates);
   } else {
     fitTo(geojsonBounds({ type: 'FeatureCollection', features: [feature] }));
@@ -11235,11 +11348,11 @@ function focusFeature(feature) {
  */
 function addFolderLayers() {
   if (!styleReady()) { whenStyleReady(addFolderLayers); return; }
-  if (!state.map.getSource(FOLDER_SOURCE)) return;
+  if (!state.map.getSource(FOLDER_SOURCE) || !state.map.getSource(FOLDER_PIN_SOURCE)) return;
   // A style swap discards every registered image, so re-add them each time.
   registerPinImages(state.map);
   const color = ['coalesce', ['get', 'folderColor'], PIN_INK];
-  const [casing, line, halo, point, iconLayer] = FOLDER_LAYERS;
+  const [casing, line, halo, point, iconLayer, group] = FOLDER_LAYERS;
 
   if (!state.map.getLayer(casing)) {
     state.map.addLayer({
@@ -11262,19 +11375,32 @@ function addFolderLayers() {
       },
     });
   }
+  bindFeatureInteractions(line);
   /*
    * A pin is three layers: a white halo that edges it against any map, a disc
    * of the pin's color, and the symbol in white on top. Every palette color
    * is dark enough to carry white at 4.5:1 or better, and a stored color off
    * the palette is drawn as its nearest palette color, so the symbol always
    * reads. Splitting color from glyph means N icons cost N map images rather
-   * than one per icon-and-color pair.
+   * than one per icon-and-color pair. Where pins crowd, a fourth layer draws
+   * them as one numbered group instead.
    */
-  const pinColor = ['coalesce', ['get', 'pinColor'], PIN_INK];
+  addPinLayers({
+    source: FOLDER_PIN_SOURCE, halo, point, icon: iconLayer, group,
+    color: ['coalesce', ['get', 'pinColor'], PIN_INK], iconProp: 'pinIcon',
+  });
+}
 
+/**
+ * The layers that draw pins from a grouped source: the white edge, the disc,
+ * the symbol, and the numbered group where pins crowd. Shared by saved pins
+ * and an open file's waypoints, so the two are drawn exactly alike.
+ */
+function addPinLayers({ source, halo, point, icon, group, color, iconProp }) {
+  const single = ['all', IS_POINT, NOT_CLUSTER];
   if (!state.map.getLayer(halo)) {
     state.map.addLayer({
-      id: halo, type: 'circle', source: FOLDER_SOURCE, filter: IS_POINT,
+      id: halo, type: 'circle', source, filter: single,
       paint: {
         'circle-radius': PIN_HALO_RADIUS,
         'circle-color': 'rgba(255,255,255,0.95)',
@@ -11285,21 +11411,20 @@ function addFolderLayers() {
   }
   if (!state.map.getLayer(point)) {
     state.map.addLayer({
-      id: point, type: 'circle', source: FOLDER_SOURCE, filter: IS_POINT,
+      id: point, type: 'circle', source, filter: single,
       paint: {
         'circle-radius': PIN_DISC_RADIUS,
-        'circle-color': pinColor,
+        'circle-color': color,
         'circle-stroke-width': 0,
       },
     });
-    bindFeatureInteractions(point);
-    bindFeatureInteractions(line);
   }
-  if (!state.map.getLayer(iconLayer)) {
+  bindFeatureInteractions(point);
+  if (!state.map.getLayer(icon)) {
     state.map.addLayer({
-      id: iconLayer, type: 'symbol', source: FOLDER_SOURCE, filter: IS_POINT,
+      id: icon, type: 'symbol', source, filter: single,
       layout: {
-        'icon-image': ['concat', 'pin-', ['coalesce', ['get', 'pinIcon'], DEFAULT_PIN_ICON]],
+        'icon-image': ['concat', 'pin-', ['coalesce', ['get', iconProp], DEFAULT_PIN_ICON]],
         'icon-size': PIN_ICON_SIZE,
         // Pins must never be dropped for collision — a hidden saved waypoint is
         // worse than an overlapping one.
@@ -11307,8 +11432,21 @@ function addFolderLayers() {
         'icon-ignore-placement': true,
       },
     });
-    bindFeatureInteractions(iconLayer);
   }
+  bindFeatureInteractions(icon);
+  if (!state.map.getLayer(group)) {
+    state.map.addLayer({
+      id: group, type: 'symbol', source, filter: IS_CLUSTER,
+      layout: {
+        'icon-image': CLUSTER_IMAGE,
+        // Never hidden behind another group or a pin: a count you cannot see
+        // is pins you do not know are there.
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    });
+  }
+  bindClusterInteractions(group, source);
 }
 
 /** Move folder layers (and the profile cursor) back to the top of the stack. */
@@ -11323,8 +11461,9 @@ function raiseFolderLayers() {
 function refreshFolderData() {
   if (!styleReady()) { whenStyleReady(refreshFolderData); return; }
   try {
-    const source = state.map.getSource(FOLDER_SOURCE);
-    if (source) source.setData(state.folders.toGeoJSON({ visibleOnly: true }));
+    const { pins, rest } = splitPins(state.folders.toGeoJSON({ visibleOnly: true }).features);
+    state.map.getSource(FOLDER_SOURCE)?.setData({ type: 'FeatureCollection', features: rest });
+    state.map.getSource(FOLDER_PIN_SOURCE)?.setData({ type: 'FeatureCollection', features: pins });
   } catch (error) {
     console.warn('[map] could not refresh folder data:', error.message);
   }
@@ -14120,6 +14259,30 @@ function waypointPager(page, pages, total, from, shown) {
  */
 function renderAccount() {
   accountPanel?.render();
+  renderStorageNote();
+}
+
+/**
+ * Where folders are kept, said only when it is news.
+ *
+ * It said "saved in this browser only" to everybody, including someone signed
+ * in whose folders were syncing to their phone as they read it. Signed in,
+ * the map syncs on its own and the account menu reports how that is going, so
+ * there is nothing to add here. Signed out, the folders really are on this
+ * device alone, and that is worth knowing before clearing a browser.
+ */
+function renderStorageNote() {
+  const note = document.getElementById('folder-storage-note');
+  if (!note) return;
+  if (!state.folders?.storage) {
+    note.hidden = false;
+    note.textContent = 'This browser is not allowing site storage, so folders will be lost when you '
+      + 'close the tab. Export anything you want to keep as GPX.';
+    return;
+  }
+  note.hidden = Boolean(state.account?.user);
+  note.textContent = 'Folders are kept on this device until you sign in. Signed in, they sync to your '
+    + 'other devices. To keep a copy anywhere else, export a folder as GPX.';
 }
 
 /* ---------------- pin styling ---------------- */

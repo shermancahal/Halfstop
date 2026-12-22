@@ -10,7 +10,14 @@
  * orphan a layer.
  */
 
+import { PIN_CLUSTER_OPTIONS } from './pin-clusters.js';
+
 export const FOLDER_SOURCE = 'folders';
+/*
+ * Saved pins, apart from saved tracks: the map groups points that crowd into
+ * numbered discs, and it can only do that to a source holding nothing else.
+ */
+export const FOLDER_PIN_SOURCE = 'folder-pins';
 export const REGION_SOURCE = 'offline-regions';
 export const LIGHT_SOURCE = 'light-directions';
 export const STORM_SOURCE = 'storm-warnings';
@@ -52,8 +59,13 @@ const TRIP_CASING = '#3d2c00';
 
 /** Sources every runtime layer needs, all of them initially empty. */
 export function runtimeSources() {
-  return [FOLDER_SOURCE, REGION_SOURCE, LIGHT_SOURCE, STORM_SOURCE, SCRATCH_HIGHLIGHT, SCRATCH_CURSOR,
-    TRIP_SOURCE];
+  return [FOLDER_SOURCE, FOLDER_PIN_SOURCE, REGION_SOURCE, LIGHT_SOURCE, STORM_SOURCE, SCRATCH_HIGHLIGHT,
+    SCRATCH_CURSOR, TRIP_SOURCE];
+}
+
+/** What each of those sources is added with, beyond being empty GeoJSON. */
+export function runtimeSourceOptions(id) {
+  return id === FOLDER_PIN_SOURCE ? { ...PIN_CLUSTER_OPTIONS } : {};
 }
 
 /**
