@@ -63,7 +63,7 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1 });
     await page.setContent(featureGraphicHtml({
-      photo, mark, name: SITE.name, tagline: 'A field atlas for photographers. Scout it, pin it, time the light.',
+      photo, mark, name: SITE.name, tagline: 'Find the spot. Time the light.',
     }), { waitUntil: 'load' });
     const shot = await page.screenshot({ type: 'png', omitBackground: false });
     // Re-encoded through the repository's own encoder, which writes an opaque

@@ -1,7 +1,7 @@
 {
   "name": "Halfstop",
   "short_name": "Halfstop",
-  "description": "Maps for photographers. Scout locations, pin waypoints, check sunrise, moonrise, eclipses and aurora, and take the map offline.",
+  "description": "Pin the places you want to photograph and see when the sun and moon rise over them. Download the map before you head out of signal.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

@@ -19,13 +19,13 @@ The in-app purchase setup is separate, in the Google Play section of
 **App name** (30 characters at most):
 
 ```
-Halfstop: Field Atlas
+Halfstop: Photographer's Atlas
 ```
 
-**Short description** (80 at most - this one is 80):
+**Short description** (80 at most - this one is 79):
 
 ```
-Maps for scouting photo spots: pin waypoints, time the sun and moon, go offline.
+Pin places you want to photograph and see when the sun and moon rise over them.
 ```
 
 **Full description** (4000 at most). Every feature is listed as free or
@@ -34,7 +34,7 @@ that promises a Premium feature as free is the misleading-claims kind of
 rejection:
 
 ```
-Halfstop is a map for scouting photo locations. Look over the ground, pin the spots worth coming back to, and see when the sun and moon rise and set over each one.
+Halfstop is a map for photographers. Use it before a trip to look over the ground on topo and satellite maps and to check whether a spot is on public land. When you find one worth shooting, drop a pin. The pin shows when the sun and moon rise and set there, along with golden hour and blue hour.
 
 THE MAP
 • USGS topographic maps, aerial imagery, hillshade and contours

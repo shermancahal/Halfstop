@@ -10,10 +10,10 @@
 export const SITE = {
   name: 'Halfstop',
   shortName: 'Halfstop',
-  tagline: 'A field atlas for photographers.',
+  tagline: 'Find the spot. Time the light.',
   description:
-    'Maps for photographers. Scout locations, pin waypoints, check sunrise, '
-    + 'moonrise, eclipses and aurora, and take the map offline.',
+    'Pin the places you want to photograph and see when the sun and moon rise '
+    + 'over them. Download the map before you head out of signal.',
   /*
    * The organisation this is published under, or null when there is none to
    * name.

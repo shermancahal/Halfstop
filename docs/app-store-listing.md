@@ -41,8 +41,8 @@ description below does not mention it.
 
 | Field | Value |
 | --- | --- |
-| Name (30) | `Halfstop: Field Atlas` |
-| Subtitle (30) | `Scout, pin and time the light` |
+| Name (30) | `Halfstop: Photographer's Atlas` |
+| Subtitle (30) | `Find the spot. Time the light.` |
 | Primary category | Navigation |
 | Secondary category | Photo & Video |
 | Content rights | *Yes, it contains third-party content, and I have the necessary rights.* The basemaps and layers come from USGS, NOAA, NASA, the BLM and the Forest Service (US government, public domain), OpenStreetMap (ODbL, credited on the map), Esri and Mapbox (under their terms, credited on the map). |
@@ -161,7 +161,7 @@ paragraph and the two links at the end are what guideline 3.1.2 asks an app
 with an auto-renewing subscription to say.
 
 ```
-Halfstop is a map for scouting photo locations. Look over the ground, pin the spots worth coming back to, and see when the sun and moon rise and set over each one.
+Halfstop is a map for photographers. Use it before a trip to look over the ground on topo and satellite maps and to check whether a spot is on public land. When you find one worth shooting, drop a pin. The pin shows when the sun and moon rise and set there, along with golden hour and blue hour.
 
 THE MAP
 • USGS topographic maps, aerial imagery, hillshade and contours
@@ -210,11 +210,11 @@ Privacy policy: https://app.halfstop.app/privacy.html
 ### Keywords (100)
 
 Comma-separated with no spaces after the commas, since spaces count. Words
-already in the name and subtitle are left out (*field, atlas, scout, pin,
-light*), because Apple indexes those anyway. This one is 97 characters:
+already in the name and subtitle are left out (*photographer, atlas, spot,
+light*), because Apple indexes those anyway. This one is 99 characters:
 
 ```
-photography,golden hour,sunrise,sunset,moon,milky way,aurora,topo,gpx,kml,blm,public land,offline
+photography,golden hour,sunrise,sunset,moon,milky way,aurora,topo,gpx,scout,blm,public land,offline
 ```
 
 ### URLs
