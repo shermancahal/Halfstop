@@ -22,10 +22,10 @@ The in-app purchase setup is separate, in the Google Play section of
 Halfstop: Field Atlas
 ```
 
-**Short description** (80 at most - this one is 78):
+**Short description** (80 at most - this one is 80):
 
 ```
-A field atlas for photographers: scout locations, pin them and time the light.
+Maps for scouting photo spots: pin waypoints, time the sun and moon, go offline.
 ```
 
 **Full description** (4000 at most). Every feature is listed as free or
@@ -34,36 +34,43 @@ that promises a Premium feature as free is the misleading-claims kind of
 rejection:
 
 ```
-Halfstop is a field atlas for photographers. Scout a location, drop a pin, and know exactly when the sun, the moon or the aurora will be where you need it.
+Halfstop is a map for scouting photo locations. Look over the ground, pin the spots worth coming back to, and see when the sun and moon rise and set over each one.
 
-TIME THE LIGHT
+THE MAP
+• USGS topographic maps, aerial imagery, hillshade and contours
+• National forest, BLM, state land, wilderness and park boundaries, so you know where you can set up
+• Forest road numbers and drone ceilings
+• A color scale along the bottom of the map for every layer read by its colors
+• Weather maps: radar, temperature, cloud cover, wind, rain, snow, fog and storm tracks (Premium)
+• Offline map downloads for places with no signal (Premium)
+
+SCOUT AND PIN
+• Drop a waypoint wherever you find something worth shooting, and sort them into folders, and folders inside folders, by trip, by season or by the light they need
+• Sort your waypoints by name, date added, distance or folder
+• Search for a place by name, from OpenStreetMap
+• Open GPX, KML, KMZ and GeoJSON files, including starred places and saved lists exported from Google Maps
+• Export any folder as GPX or GeoJSON, free, with or without an account
+• Send a folder as a link that opens on any phone or computer
+• Sync up to 100 folders and 100 waypoints between your devices, free
+
+SUN, MOON AND SKY
 • Sunrise, sunset, golden hour, blue hour, moonrise and moonset for any pin
 • Eclipse paths across the map
-
-KNOW THE GROUND
-• USGS topographic quads, aerial imagery, hillshade and contours
-• National forest, BLM, state land, wilderness and park boundaries
-• Forest road numbers and drone ceilings
-
-PIN IT
-• Save waypoints into folders by trip, by season, or by the light they need
-• Search for a place by name, from OpenStreetMap
-• Open GPX, KML, KMZ and GeoJSON files - including your Google Maps starred places and saved lists, from Google Takeout
-• Export any folder as GPX or GeoJSON whenever you like, free, with or without an account
-• Sync up to 100 folders and 100 waypoints between your phone and your computer, free
+• The chance of aurora at a pin and the current Kp index, from NOAA
+• Milky Way outlook, sky brightness on the Bortle scale, and light pollution seen from space
 
 PREMIUM
-For the parts that cost us money every time they are used:
-• Syncing any number of folders between your phone and your computer
+Premium pays for the features that cost us money each time someone uses them:
+• Weather maps
+• Offline map downloads
+• Syncing any number of folders between devices
 • Inviting others to view a folder or work on it with you
 • Search that also finds businesses and street addresses, from Mapbox
-• Offline map downloads, for when the bars run out
-• Weather layers: cloud cover, fog, snow and storm tracks
 • Trip planning with road routing
 • Photographs on a waypoint, synced between your devices
 • State-level detail maps and extra basemaps
 
-$4.99 a month or $49 a year in the US, through Google Play. There is a free month to try it first, with nothing to cancel - it simply ends. Cancel a subscription any time in the Play Store.
+$4.99 a month or $49 a year in the US, through Google Play. There is a free month to try it first, with nothing to cancel: it simply ends. Cancel a subscription any time in the Play Store.
 
 No ads, no analytics, no tracking.
 
