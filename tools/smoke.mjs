@@ -814,8 +814,24 @@ await page.goto(MAP_URL, { waitUntil: 'networkidle' });
  * idempotent, which is what a set-up step should be.
  */
 const openGroup = async (name) => {
-  await page.locator('summary', { hasText: name }).first()
-    .evaluate((node) => { node.parentElement.open = true; });
+  /*
+   * A layer group is a tile now, opening a page of its own; anything else
+   * with this name is still a <details>. Clicking the tile is idempotent too:
+   * it shows that group's page whatever was showing.
+   */
+  const pattern = name instanceof RegExp
+    ? { source: name.source, flags: name.flags }
+    : { source: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, flags: '' };
+  const tile = await page.evaluate(({ source, flags }) => {
+    const re = new RegExp(source, flags);
+    const node = [...document.querySelectorAll('#overlay-list .layer-tile')].find((one) => re.test(one.dataset.group));
+    node?.click();
+    return Boolean(node);
+  }, pattern);
+  if (!tile) {
+    await page.locator('summary', { hasText: name }).first()
+      .evaluate((node) => { node.parentElement.open = true; });
+  }
   await page.waitForTimeout(200);
 };
 
@@ -1604,8 +1620,8 @@ check('while the layers that apply everywhere still are',
  * already known here, so they are what the check asks for.
  */
 const stateRows = await page.evaluate((ids) => {
-  const heads = [...document.querySelectorAll('.layer-group-summary span:first-child')]
-    .map((node) => node.textContent.trim());
+  const heads = [...document.querySelectorAll('#overlay-list .layer-tile')]
+    .map((node) => node.dataset.group);
   const named = [...document.querySelectorAll('#overlay-list .layer-option-label')]
     .filter((node) => ids.includes(node.dataset.layer))
     .map((node) => node.textContent.trim());
@@ -1616,6 +1632,86 @@ check('state data sits under one heading, not one per state',
 check('and no heading is a state name', stateRows.heads.includes('Tennessee'), false);
 check('while every state row says which state it is',
   stateRows.named.length > 0 && stateRows.named.every((text) => text.endsWith('(Tennessee)')), true);
+
+/*
+ * Layers: what is on, then a tile per group, then one group's page.
+ *
+ * They were a column of folding headings, each a tap to see inside. Now the
+ * tab opens on the layers already on the map and a tile for each group; a
+ * tile opens that group's layers in place of the tiles, with a way back.
+ */
+console.log('\nLayers open on what is on and a tile per group');
+{
+  const look = () => page.evaluate(() => ({
+    hint: /These stack over the map/.test(document.querySelector('#tab-layers')?.textContent || ''),
+    tiles: [...document.querySelectorAll('#overlay-list .layer-tile')].map((node) => node.dataset.group),
+    counts: Object.fromEntries([...document.querySelectorAll('#overlay-list .layer-tile')]
+      .map((node) => [node.dataset.group, node.querySelector('.layer-tile-count')?.textContent || ''])),
+    homeShown: !document.querySelector('#overlay-list .layer-home')?.hidden,
+    pageShown: document.querySelector('#overlay-list .layer-page:not([hidden])')?.dataset.group || null,
+    on: [...document.querySelectorAll('#overlay-list .layer-on')].map((node) => node.dataset.layer),
+  }));
+  // From the tiles, whatever an earlier step left open.
+  await page.evaluate(() => document.querySelector('#overlay-list .layer-page:not([hidden]) .layer-back')?.click());
+  await page.waitForTimeout(200);
+  let seen = await look();
+  check('no line about how layers stack', seen.hint, false);
+  check('a tile for each group, State data among them', seen.tiles.includes('State data') && seen.tiles.includes('Weather'), true);
+  check('shown instead of every layer at once', [seen.homeShown, seen.pageShown], [true, null]);
+
+  const pick = await page.evaluate(() => {
+    for (const group of document.querySelectorAll('#overlay-list .layer-page')) {
+      const input = [...group.querySelectorAll('input.layer-switch')].find((one) => !one.disabled && !one.checked);
+      if (input) {
+        return {
+          group: group.dataset.group, id: input.id,
+          layer: input.closest('.layer-row').querySelector('.layer-option-label').dataset.layer,
+        };
+      }
+    }
+    return null;
+  });
+  check('a layer that can be switched on', Boolean(pick), true);
+  if (pick) {
+    await page.locator(`#overlay-list .layer-tile[data-group="${pick.group}"]`).click();
+    await page.waitForTimeout(250);
+    seen = await look();
+    check('a tile opens its group in place of the tiles', [seen.homeShown, seen.pageShown], [false, pick.group]);
+    check('with the way back focused', await page.evaluate(() => document.activeElement?.classList.contains('layer-back')), true);
+    check('each layer has a switch, at the end of its row', await page.evaluate((id) => {
+      const input = document.getElementById(id);
+      return input.getAttribute('role') === 'switch' && input === input.closest('.layer-row').lastElementChild;
+    }, pick.id), true);
+
+    await page.locator(`[id="${pick.id}"]`).click();
+    await page.waitForTimeout(500);
+    seen = await look();
+    check('switched on, its group stays open', seen.pageShown, pick.group);
+    check('and the switch keeps focus', await page.evaluate((id) => document.activeElement?.id === id, pick.id), true);
+
+    await page.locator('#overlay-list .layer-page:not([hidden]) .layer-back').click();
+    await page.waitForTimeout(250);
+    seen = await look();
+    check('back on the tiles, it is in the card of what is on', seen.on.includes(pick.layer), true);
+    check('its tile counts it', /^\d+ on$/.test(seen.counts[pick.group]), true);
+    check('and focus is back on that tile', await page.evaluate(() => document.activeElement?.dataset?.group), pick.group);
+
+    // One opacity, two sliders: the card's and the group's.
+    const card = page.locator(`#overlay-list .layer-on[data-layer="${pick.layer}"]`);
+    const was = await card.locator('input[type=range]').inputValue();
+    await card.locator('input[type=range]').fill('30');
+    const pair = await page.evaluate((layer) => [...document.querySelectorAll(`#overlay-list input[data-opacity="${layer}"]`)]
+      .map((input) => [input.value, input.nextElementSibling.textContent]), pick.layer);
+    check('moving its opacity in the card moves the one in its group', pair, [['30', '30%'], ['30', '30%']]);
+    await card.locator('input[type=range]').fill(was);
+
+    await card.locator('.layer-off').click();
+    await page.waitForTimeout(400);
+    seen = await look();
+    check('and the \u00d7 in the card turns it off', seen.on.includes(pick.layer), false);
+    check('which its switch says too', await page.evaluate((id) => document.getElementById(id)?.checked, pick.id), false);
+  }
+}
 
 /*
  * The panel is shut until asked for, and opens on Layers.
@@ -6666,6 +6762,63 @@ console.log('\nThe app can open straight to the map, where it was left');
   const after = await launch();
   check('and the app opens on the home page again', onMap(after), false);
   await ctx.close();
+}
+
+/*
+ * A pin imported from GaiaGPS shows its photo.
+ *
+ * Gaia exports a waypoint's photos as records of links, not files. Details
+ * counted one - "Photos (1)" - and drew nothing, because it only knew
+ * pictures held on the device or uploaded to Halfstop. Seeded in a browser of
+ * its own, so the folders of the run above are not touched.
+ */
+console.log('\nA photo imported from GaiaGPS is shown on its pin');
+{
+  const gaiaContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  const gaia = await gaiaContext.newPage();
+  await gaia.route('**/*', serveStubs);
+  const link = (size) => `https://www.gaiagps.com/api/objects/photo/abc123/image/${size}/?publickey=smoke`;
+  await gaia.addInitScript((payload) => {
+    if (!localStorage.getItem('ab-maps-folders-v1')) localStorage.setItem('ab-maps-folders-v1', payload);
+  }, JSON.stringify({ version: 1, folders: [{
+    id: 'gaia-folder', name: 'Business', visible: true, updatedAt: 1,
+    items: [{ id: 'gaia-pin', updatedAt: 1, feature: {
+      type: 'Feature', geometry: { type: 'Point', coordinates: [-84.5, 38.05] },
+      properties: { kind: 'waypoint', name: 'Cafe Facade', photos: [
+        { id: 'gaia-photo', title: 'Cafe Facade', deleted: false,
+          thumbnail_url: link('100'), web_url: link('375'), fullsize_url: link('full') },
+        { id: 'gaia-gone', title: 'Gone', deleted: true, web_url: link('375') },
+      ] },
+    } }],
+  }] }));
+  await gaia.goto(MAP_URL, { waitUntil: 'networkidle' });
+  await gaia.waitForTimeout(900);
+  await gaia.locator('.rail-button[data-tab="waypoints"]').click();
+  await gaia.waitForTimeout(400);
+  await gaia.locator('.waypoint-card', { hasText: 'Cafe Facade' }).first().click();
+  await gaia.waitForTimeout(700);
+  await gaia.evaluate(() => document.querySelectorAll('.maplibregl-popup, .mapboxgl-popup').forEach((node) => node.remove()));
+  if (await gaia.locator('.rail-button[data-tab="details"]').getAttribute('aria-pressed') !== 'true') {
+    await gaia.locator('.rail-button[data-tab="details"]').click();
+  }
+  await gaia.waitForTimeout(800);
+  const shown = await gaia.evaluate(() => {
+    const titles = [...document.querySelectorAll('#details-body .panel-title')]
+      .map((node) => node.textContent.trim());
+    const tiles = [...document.querySelectorAll('#details-body .photo-strip .photo-tile')];
+    return {
+      heading: titles.find((text) => /^Photos/.test(text)) || '',
+      tiles: tiles.length,
+      href: tiles[0]?.getAttribute('href') || '',
+      // The picture, or - where the stubbed network refuses it - the word for where it is.
+      shows: tiles[0] ? Boolean(tiles[0].querySelector('img') || /GaiaGPS/.test(tiles[0].textContent)) : false,
+    };
+  });
+  check('the heading counts the photo, and not the one Gaia marks deleted', shown.heading, 'Photos (1)');
+  check('and there is a tile for it', shown.tiles, 1);
+  check('which opens the full-size picture on GaiaGPS', shown.href, link('full'));
+  check('showing the picture, or saying it is on GaiaGPS', shown.shows, true);
+  await gaiaContext.close();
 }
 
 console.log('\nMetered basemaps are shown and not offered, once billing is live');

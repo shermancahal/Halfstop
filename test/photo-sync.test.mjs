@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 
 import {
   PHOTO_BUCKET, PHOTO_SYNC_LIMIT, photoPath, isUploaded, photosToUpload, ownUploads,
+  linkedPhoto, isRemovedPhoto, shownPhotos,
 } from '../assets/js/lib/photo-sync.js';
 import { FolderStore } from '../assets/js/lib/folders.js';
 import { folderToRow, rowToFolder } from '../assets/js/lib/sync.js';
@@ -213,4 +214,38 @@ test('photo sync: closing an account takes its photos with it, before anything e
   assert.ok(photos > 0, 'photos are removed');
   assert.ok(photos < rows && rows < user, 'photos, then rows, then the account');
   assert.match(source, /const PHOTOS = 'pin-photos'/);
+});
+
+/*
+ * A GaiaGPS photo is a record of links, not a file. Imported pins carried 354
+ * of them and the Photos section counted each one and drew none, because it
+ * only knew pictures held here or uploaded by Halfstop.
+ */
+const GAIA = {
+  id: 'f5d5c7a0-6fa4-46b9-9e2f-83c2fc68a47f', title: 'Cafe Facade', deleted: false, public: false,
+  thumbnail_url: 'https://www.gaiagps.com/api/objects/photo/abc/image/100/?publickey=k',
+  web_url: 'https://www.gaiagps.com/api/objects/photo/abc/image/375/?publickey=k',
+  fullsize_url: 'https://www.gaiagps.com/api/objects/photo/abc/image/full/?publickey=k',
+};
+
+test('photo sync: a GaiaGPS photo is shown from its own links', () => {
+  assert.deepEqual(linkedPhoto(GAIA), { src: GAIA.web_url, href: GAIA.fullsize_url },
+    'the mid-sized picture in the strip, the full one on a tap');
+  assert.deepEqual(linkedPhoto({ id: 'x', thumbnail_url: GAIA.thumbnail_url }),
+    { src: GAIA.thumbnail_url, href: GAIA.thumbnail_url }, 'whatever size there is');
+  assert.equal(linkedPhoto({ id: 'mine', bytes: 9000 }), null, 'a photo taken here has no link');
+  assert.equal(linkedPhoto({ id: 'x', web_url: 'javascript:alert(1)' }), null, 'and only https is a picture');
+  assert.equal(linkedPhoto({ id: 'x', web_url: 'http://example.com/a.jpg' }), null);
+  assert.equal(linkedPhoto({ ...GAIA, deleted: true }), null, 'one Gaia marks deleted is not shown');
+});
+
+test('photo sync: a deleted record is left out, and a linked one is never queued to upload', () => {
+  assert.equal(isRemovedPhoto({ deleted: 'true' }), true);
+  assert.equal(isRemovedPhoto(GAIA), false);
+  assert.deepEqual(shownPhotos([GAIA, { ...GAIA, id: 'gone', deleted: true }, null]).map((p) => p.id), [GAIA.id]);
+  assert.deepEqual(shownPhotos(undefined), []);
+
+  const folder = { id: 'f', items: [{ id: 'i', feature: { properties: { photos: [GAIA, { id: 'local' }] } } }] };
+  assert.deepEqual(photosToUpload([folder]).map((entry) => entry.photoId), ['local'],
+    'there is no file here to send for a photo kept on GaiaGPS');
 });

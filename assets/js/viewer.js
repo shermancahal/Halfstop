@@ -119,7 +119,9 @@ import {
   putPhoto, photoURL, deletePhoto, pruneUnreferenced, fetchLinkedPhoto, formatBytes, photoAccept,
   listSnapshots, SNAPSHOT_SOURCE, getPhoto, keepFetchedPhoto,
 } from './lib/photos.js';
-import { photosToUpload, ownUploads, isUploaded, PHOTO_SYNC_LIMIT } from './lib/photo-sync.js';
+import {
+  photosToUpload, ownUploads, isUploaded, linkedPhoto, shownPhotos, PHOTO_SYNC_LIMIT,
+} from './lib/photo-sync.js';
 import { MAP_MEMORY_KEY, mapSync, parseMapMemory, sameMap, startingBasemap, worthKeeping } from './lib/map-memory.js';
 import { LAUNCH_KEY, deviceStorage, keepCamera, resumeCamera, startRow } from './lib/start-page.js';
 
@@ -300,7 +302,8 @@ const state = {
   /** Region id whose outline is emphasised on the map, or ''. */
   highlightRegion: '',
   /** Overlay category headings the user has opened, so re-renders keep them. */
-  openLayerGroups: new Set(),
+  // The layer group open in the Layers tab, or null for the tiles.
+  layerView: null,
   /** Which trips have their drive breakdown open, so a re-render keeps it. */
   openTripPlans: new Set(),
   /*
@@ -2132,6 +2135,9 @@ function syncStateOverlays() {
 }
 
 function renderLayersTab() {
+  // Rebuilt on every change, so a switch flipped from the keyboard would
+  // otherwise leave focus nowhere. Put it back on whatever had it, by id.
+  const focused = dom.overlayList.contains(document.activeElement) ? document.activeElement.id : '';
   dom.basemapList.replaceChildren();
 
   /*
@@ -2196,10 +2202,6 @@ function renderLayersTab() {
 
   dom.overlayList.replaceChildren();
 
-  // Grouped and collapsed. Fourteen overlays in one flat list is a wall you
-  // scroll past rather than read; five named categories is a thing you can
-  // scan. A group opens automatically when something inside it is switched on,
-  // so an active layer is never hidden behind a closed heading.
   const overlayGroups = new Map();
   for (const overlay of inScopeOverlays()) {
     /*
@@ -2215,31 +2217,157 @@ function renderLayersTab() {
     overlayGroups.get(name).push(overlay);
   }
 
+  /*
+   * What is on, then a tile per group, then one group's layers.
+   *
+   * The groups were a column of folding headings, centered, each a tap to see
+   * inside and the next layer down pushed off the screen by the last one
+   * opened. Now the first screen is the layers already on the map, each with
+   * its opacity and a way off, and a tile for each group saying how many of
+   * its layers are on. A tile opens its group in place of the tiles, with a
+   * way back.
+   *
+   * Every group's rows are built each time, and only the open one is shown,
+   * so the rest of the app (and its tests) can find a layer by its id without
+   * knowing which group holds it.
+   */
+  if (state.layerView && !overlayGroups.has(state.layerView)) state.layerView = null;
+  const view = state.layerView;
+  const on = inScopeOverlays().filter((o) => state.overlays.get(o.id)?.visible);
+
+  const home = el('div', { class: 'layer-home', hidden: Boolean(view) }, [
+    on.length ? el('div', { class: 'layer-on-card' }, [
+      el('div', { class: 'layer-on-title', text: 'On the map' }),
+      ...on.map((overlay) => onTheMapRow(overlay)),
+    ]) : null,
+    el('div', { class: 'layer-tiles' }, [...overlayGroups].map(([groupName, entries]) => {
+      const count = entries.filter((o) => state.overlays.get(o.id)?.visible).length;
+      const total = `${entries.length} layer${entries.length === 1 ? '' : 's'}`;
+      return el('button', {
+        class: `layer-tile${count ? ' has-on' : ''}`, type: 'button',
+        dataset: { group: groupName },
+        'aria-label': `${groupName}: ${count ? `${count} on` : total}`,
+        html: `${layerGroupIcon(groupName)}<span class="layer-tile-name">${escapeHTML(groupName)}</span>`
+          + `<span class="layer-tile-count">${count ? `${count} on` : total}</span>`,
+        onclick: () => showLayerGroup(groupName),
+      });
+    })),
+  ]);
+  dom.overlayList.append(home);
+
   for (const [groupName, entries] of overlayGroups) {
-    const activeInGroup = entries.filter((o) => state.overlays.get(o.id)?.visible).length;
-    const group = el('details', {
-      class: 'layer-group',
-      open: activeInGroup > 0 || state.openLayerGroups.has(groupName),
-      ontoggle: (event) => {
-        if (event.target.open) state.openLayerGroups.add(groupName);
-        else state.openLayerGroups.delete(groupName);
-      },
-    }, [
-      el('summary', { class: 'layer-group-summary' }, [
-        el('span', { text: groupName }),
-        el('span', { class: 'count', text: activeInGroup ? `${activeInGroup} on` : '' }),
-      ]),
+    const page = el('div', { class: 'layer-page', dataset: { group: groupName }, hidden: view !== groupName }, [
+      el('button', {
+        class: 'layer-back', type: 'button',
+        html: `${icons.chevronLeft}<span>All layers</span>`,
+        onclick: () => showLayerGroup(null),
+      }),
+      el('h3', { class: 'layer-page-title', html: `${layerGroupIcon(groupName)}<span>${escapeHTML(groupName)}</span>` }),
     ]);
-    // Rows go in a body rather than straight into the <details>, which also
-    // holds the summary - a grid over the element itself would try to lay the
-    // heading out as a cell.
     const body = el('div', { class: 'layer-group-body' });
-    group.append(body);
-    dom.overlayList.append(group);
+    page.append(body);
+    dom.overlayList.append(page);
     renderOverlayRows(body, entries);
   }
 
+  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
   renderScaleStrip();
+}
+
+/** The mark on a layer group's tile and heading. */
+const LAYER_GROUP_ICONS = {
+  'Land & access': 'map', Conditions: 'sparkle', Terrain: 'mountain', Airspace: 'plane',
+  Routes: 'route', Weather: 'cloud', [STATE_GROUP]: 'flag', Reference: 'text',
+};
+function layerGroupIcon(name) {
+  return icons[LAYER_GROUP_ICONS[name]] || icons.layers;
+}
+
+/**
+ * Show one group's layers in place of the tiles, or the tiles again.
+ *
+ * Shown and hidden rather than redrawn, so a slider being dragged in one view
+ * is not rebuilt under the pointer by a tap in the other.
+ */
+function showLayerGroup(name) {
+  const was = state.layerView;
+  state.layerView = name;
+  const home = dom.overlayList.querySelector('.layer-home');
+  if (home) home.hidden = Boolean(name);
+  let shown = null;
+  for (const page of dom.overlayList.querySelectorAll('.layer-page')) {
+    page.hidden = page.dataset.group !== name;
+    if (!page.hidden) shown = page;
+  }
+  if (shown) {
+    const back = shown.querySelector('.layer-back');
+    back?.scrollIntoView({ block: 'nearest' });
+    back?.focus({ preventScroll: true });
+  } else {
+    // Back to the tile that was opened, where the hand already is.
+    const tile = [...dom.overlayList.querySelectorAll('.layer-tile')].find((node) => node.dataset.group === was);
+    (tile || dom.overlayList.querySelector('.layer-tile'))?.focus({ preventScroll: true });
+  }
+}
+
+/** A layer that is on, in the card at the top: its name, a way off, and its opacity. */
+function onTheMapRow(overlay) {
+  const entry = state.overlays.get(overlay.id);
+  return el('div', { class: 'layer-on', dataset: { layer: overlay.id } }, [
+    el('div', { class: 'layer-on-head' }, [
+      el('span', { class: 'layer-on-name', text: layerName(overlay) }),
+      layerBadge(overlay),
+      el('button', {
+        class: 'layer-off', type: 'button', title: 'Turn off', 'aria-label': `Turn off ${overlay.name}`,
+        html: icons.close,
+        onclick: () => setOverlayVisible(overlay, false),
+      }),
+    ]),
+    opacitySlider(overlay, entry),
+  ]);
+}
+
+/** Switch a layer on or off, and say so everywhere it is listed. */
+function setOverlayVisible(overlay, visible) {
+  const entry = state.overlays.get(overlay.id);
+  if (!entry) return;
+  entry.visible = visible;
+  if (visible) addOverlayLayer(overlay); else removeOverlayLayer(overlay.id);
+  renderLayersTab();
+  writeURL();
+}
+
+/**
+ * A layer's opacity slider.
+ *
+ * A layer that is on has two: one in the card at the top and one in its
+ * group. Moving either moves the other, so the one not on screen is not left
+ * saying a number that is no longer true.
+ */
+function opacitySlider(overlay, entry) {
+  return el('div', { class: 'opacity-row', hidden: !entry.visible }, [
+    el('input', {
+      type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(entry.opacity * 100)),
+      'aria-label': `${overlay.name} opacity`,
+      dataset: { opacity: overlay.id },
+      oninput: (event) => {
+        const value = Number(event.target.value) / 100;
+        entry.opacity = value;
+        for (const twin of dom.overlayList.querySelectorAll('input[data-opacity]')) {
+          if (twin.dataset.opacity !== overlay.id) continue;
+          if (twin !== event.target) twin.value = event.target.value;
+          twin.nextElementSibling.value = `${Math.round(value * 100)}%`;
+        }
+        for (const layerId of overlayLayerIds(overlay)) {
+          const layer = state.map.getLayer(layerId);
+          if (!layer) continue;
+          const [property, amount] = opacityPaint(layer.type, value);
+          state.map.setPaintProperty(layerId, property, amount);
+        }
+      },
+    }),
+    el('output', { text: `${Math.round(entry.opacity * 100)}%` }),
+  ]);
 }
 
 /** The switch, opacity slider and colour key for each overlay in one group. */
@@ -2264,40 +2392,16 @@ function opacityPaint(type, value) {
 function renderOverlayRows(container, entries) {
   for (const overlay of entries) {
     const entry = state.overlays.get(overlay.id);
-    const opacityRow = el('div', { class: 'opacity-row', hidden: !entry.visible }, [
-      el('input', {
-        type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(entry.opacity * 100)),
-        'aria-label': `${overlay.name} opacity`,
-        oninput: (event) => {
-          const value = Number(event.target.value) / 100;
-          entry.opacity = value;
-          event.target.nextElementSibling.value = `${Math.round(value * 100)}%`;
-          for (const layerId of overlayLayerIds(overlay)) {
-            const layer = state.map.getLayer(layerId);
-            if (!layer) continue;
-            const [property, amount] = opacityPaint(layer.type, value);
-            state.map.setPaintProperty(layerId, property, amount);
-          }
-        },
-      }),
-      el('output', { text: `${Math.round(entry.opacity * 100)}%` }),
-    ]);
-
     const item = layerRow({
-        entry: overlay,
-        selected: entry.visible,
-        control: el('input', {
-          type: 'checkbox', checked: entry.visible,
-          onchange: (event) => {
-            entry.visible = event.target.checked;
-            opacityRow.hidden = !entry.visible;
-            if (entry.visible) addOverlayLayer(overlay); else removeOverlayLayer(overlay.id);
-            renderLayersTab();
-            writeURL();
-          },
-        }),
+      entry: overlay,
+      selected: entry.visible,
+      trailing: true,
+      control: el('input', {
+        type: 'checkbox', checked: entry.visible,
+        onchange: (event) => setOverlayVisible(overlay, event.target.checked),
+      }),
     });
-    item.append(opacityRow);
+    item.append(opacitySlider(overlay, entry));
     container.append(item);
   }
 }
@@ -6867,7 +6971,7 @@ function archiveDrift(region, current) {
  * are worth keeping — they are how you tell USGS Topo from Esri Topo — so they
  * fold away behind (i) rather than being deleted.
  */
-function layerRow({ entry, selected, control, preview = false }) {
+function layerRow({ entry, selected, control, preview = false, trailing = false }) {
   /*
    * A layer that is not on this plan is shown and not offered.
    *
@@ -6902,19 +7006,28 @@ function layerRow({ entry, selected, control, preview = false }) {
     })
     : null;
 
-  const row = el('div', { class: `layer-row${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}` }, [
-    el('label', { class: 'layer-option' }, [
-      control,
-      preview ? basemapThumb(entry) : null,
-      el('span', { class: 'layer-option-name' }, [
-        // The id on the label, so a test can ask which layers are on offer
-        // rather than matching on names that are meant to change.
-        el('span', { class: 'layer-option-label', dataset: { layer: entry.id }, text: layerName(entry) }),
-        layerBadge(entry),
-      ]),
-    ]),
-    info,
+  const name = el('span', { class: 'layer-option-name' }, [
+    // The id on the label, so a test can ask which layers are on offer
+    // rather than matching on names that are meant to change.
+    el('span', { class: 'layer-option-label', dataset: { layer: entry.id }, text: layerName(entry) }),
+    layerBadge(entry),
   ]);
+  /*
+   * A layer's switch sits at the end of its row, after the (i); a basemap's
+   * radio stays in front of its picture. The switch is outside the label so
+   * the (i) can sit between them, and the label names it by id instead, so a
+   * tap on the name still flips it.
+   */
+  if (trailing) {
+    control.id = `layer-switch-${entry.id}`;
+    control.classList.add('layer-switch');
+    control.setAttribute('role', 'switch');
+  }
+  const row = el('div', {
+    class: `layer-row${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${trailing ? ' has-switch' : ''}`,
+  }, trailing
+    ? [el('label', { class: 'layer-option', for: control.id }, [name]), info, control]
+    : [el('label', { class: 'layer-option' }, [control, preview ? basemapThumb(entry) : null, name]), info]);
 
   /*
    * One element per layer, always - not a bare row and sometimes a fragment.
@@ -10675,7 +10788,7 @@ function renderPinDetails(folder, item) {
    * actually is: on the card for the pin, with the camera one tap away.
    */
   {
-    const photos = props.photos || [];
+    const photos = shownPhotos(props.photos);
     // With no photos the section is only its buttons, and the rail has those.
     const section = el('div', { class: `panel-section${photos.length ? '' : ' rail-mirrored'}` });
     section.append(sectionTitle(photos.length ? `Photos (${photos.length})` : 'Photos', icons.image));
@@ -10684,19 +10797,15 @@ function renderPinDetails(folder, item) {
     section.append(strip);
 
     const paint = () => {
-      const current = item.feature.properties.photos || [];
+      const current = shownPhotos(item.feature.properties.photos);
       strip.replaceChildren();
       // No photos says nothing: the buttons below are the whole invitation.
       strip.hidden = !current.length;
       if (!current.length) return;
       (async () => {
-        for (const photo of current) {
-          const url = await pinPhotoURL(photo).catch(() => null);
-          if (!url) continue;
-          strip.append(el('a', { class: 'photo-tile', href: url, target: '_blank', rel: 'noopener' }, [
-            el('img', { src: url, alt: photo.caption || photo.name || 'Pin photo', loading: 'lazy' }),
-          ]));
-        }
+        // Every photo the heading counts gets a tile. A photo that could not
+        // be found used to be skipped, so "Photos (1)" sat over nothing.
+        for (const photo of current) strip.append(await photoTile(photo));
       })();
     };
     paint();
@@ -10745,21 +10854,19 @@ function renderPinDetails(folder, item) {
   /* where it is */
   dom.details.append(locationSection([lon, lat], { recorded: recordedHeight }));
 
-  /* where you are relative to it, and how to drive to it */
+  /* how far it is from you, and how to drive to it */
   const relative = el('div', { class: 'panel-section' }, [
-    sectionTitle('From here', icons.compass),
+    sectionTitle('Directions', icons.route),
   ]);
   const relativeBody = el('div', {}, [
     el('p', { class: 'hint', style: 'margin:0', text: 'Waiting for your location…' }),
   ]);
   relative.append(relativeBody);
   /*
-   * Directions live in here rather than in a section of their own.
+   * One heading, Directions, over the distance, the bearing and the apps.
    *
-   * "From here" is already the heading for the relationship between where you
-   * are and where the pin is, and driving to it is the last thing that
-   * relationship has to say. A DIRECTIONS heading of its own, above three
-   * words, was a section title for a single row.
+   * It was "From here" with a second "Directions" label inside it above the
+   * three buttons: two headings for one idea, how to get there.
    */
   const heading = directionsRow([lon, lat]);
   if (heading) relative.append(heading);
@@ -11630,13 +11737,11 @@ let tripRoute = null;
  * works through a click handler.
  */
 
-function directionsRow(position, { title = 'Directions' } = {}) {
+function directionsRow(position) {
   const options = directionsFor(position);
   if (!options.length) return null;
+  // No label of its own: the section it sits in is headed Directions.
   return el('div', { class: 'directions-block' }, [
-    // The word on its own line, the apps under it. They were one row, and a
-    // fourth service turned that row into a wrap nobody had designed.
-    el('div', { class: 'directions-label', text: title }),
     /*
      * Words again, and the ordinary button colours.
      *
@@ -13073,6 +13178,31 @@ const photoFetches = new Map();
  * @returns {Promise<string|null>} null when it is on another device and cannot
  *   be fetched now - no signal, not signed in, or not uploaded yet.
  */
+/**
+ * One photo as a tile in Details: the picture, opening full size on a tap, or
+ * a word saying where it is when it cannot be shown here.
+ *
+ * A picture comes from this device, from Halfstop's storage, or - for a pin
+ * imported from GaiaGPS - from the link Gaia exported with it.
+ */
+async function photoTile(photo) {
+  const alt = photo.caption || photo.title || photo.name || 'Pin photo';
+  const own = await pinPhotoURL(photo).catch(() => null);
+  const linked = own ? null : linkedPhoto(photo);
+  const src = own || linked?.src;
+  if (!src) return el('div', { class: 'photo-tile' }, [el('span', { class: 'photo-missing', text: 'not here yet' })]);
+  const tile = el('a', {
+    class: 'photo-tile', href: own || linked.href, target: '_blank', rel: 'noopener noreferrer',
+    title: linked ? 'Open on GaiaGPS' : alt,
+  });
+  tile.append(el('img', {
+    src, alt, loading: 'lazy', referrerpolicy: 'no-referrer',
+    // A link Gaia no longer answers still says where the picture is.
+    onerror: () => tile.replaceChildren(el('span', { class: 'photo-missing', text: linked ? 'on GaiaGPS' : 'not here yet' })),
+  }));
+  return tile;
+}
+
 async function pinPhotoURL(photo) {
   if (!photo?.id) return null;
   const local = await photoURL(photo.id).catch(() => null);
@@ -13211,14 +13341,21 @@ function photoSection(folder, item) {
   const paint = async () => {
     for (const url of urls.splice(0)) URL.revokeObjectURL(url);
     strip.replaceChildren();
-    const photos = item.feature.properties.photos || [];
+    const photos = shownPhotos(item.feature.properties.photos);
 
     for (const photo of photos) {
       const tile = el('div', { class: 'photo-tile' });
       const url = await pinPhotoURL(photo).catch(() => null);
+      const linked = url ? null : linkedPhoto(photo);
       if (url) {
         urls.push(url);
-        tile.append(el('img', { src: url, alt: photo.caption || photo.name || 'Pin photo', loading: 'lazy' }));
+        tile.append(el('img', { src: url, alt: photo.caption || photo.title || photo.name || 'Pin photo', loading: 'lazy' }));
+      } else if (linked) {
+        // Imported from GaiaGPS: the picture is Gaia's, at the link it exported.
+        tile.append(el('img', {
+          src: linked.src, alt: photo.caption || photo.title || 'Pin photo', loading: 'lazy', referrerpolicy: 'no-referrer',
+          onerror: (event) => event.target.replaceWith(el('span', { class: 'photo-missing', text: 'on GaiaGPS' })),
+        }));
       } else {
         // Not on this device: on another one and not uploaded yet, or
         // uploaded and out of reach with no signal.
@@ -13252,7 +13389,7 @@ function photoSection(folder, item) {
    * never ours to hold.
    */
   const canAddPhotos = allowed('pinPhotos');
-  const addPhotos = labelledButton(icons.folder, 'Add photos', {
+  const addPhotos = labelledButton(icons.image, 'Add photos', {
     title: canAddPhotos ? 'Add photos from this device' : lockedBecause('pinPhotos'),
     onclick: () => {
       if (!canAddPhotos) { toast(lockedBecause('pinPhotos'), { tone: 'error' }); return; }

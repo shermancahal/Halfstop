@@ -45,6 +45,41 @@ export function isUploaded(photo) {
 }
 
 /**
+ * A photo that lives on another service, as a picture to show and a page to open.
+ *
+ * GaiaGPS exports a waypoint's photos as records of its own - links to the
+ * picture at several sizes, with a key in each that lets it be fetched
+ * without signing in to Gaia - rather than as files. A pin imported from Gaia
+ * carries those records, and with no picture on the device and nothing
+ * uploaded the Photos section counted one and drew nothing. The links are
+ * the picture, so they are what is shown.
+ *
+ * Only https links are taken: anything else in a record is not a picture this
+ * page should be asked to load.
+ *
+ * @returns {{src: string, href: string}|null}
+ */
+export function linkedPhoto(photo) {
+  if (!photo || isRemovedPhoto(photo)) return null;
+  const pick = (...keys) => keys.map((key) => photo[key])
+    .find((value) => typeof value === 'string' && /^https:\/\//i.test(value.trim()))?.trim() || null;
+  // The mid-sized one for the strip; the largest for the tap.
+  const src = pick('web_url', 'scaled_url', 'thumbnail_url', 'fullsize_url');
+  if (!src) return null;
+  return { src, href: pick('fullsize_url', 'scaled_url', 'web_url') || src };
+}
+
+/** A photo record the service it came from marks as deleted. */
+export function isRemovedPhoto(photo) {
+  return photo?.deleted === true || photo?.deleted === 'true';
+}
+
+/** The photos on a pin that are meant to be seen: all but those marked deleted. */
+export function shownPhotos(photos) {
+  return (Array.isArray(photos) ? photos : []).filter((photo) => photo && !isRemovedPhoto(photo));
+}
+
+/**
  * The photos this device should upload: on a pin it may change, and not
  * uploaded yet.
  *
@@ -60,7 +95,9 @@ export function photosToUpload(folders = []) {
     if (!folder || folder.deleted || !canEdit(folder)) continue;
     for (const item of folder.items || []) {
       for (const photo of item?.feature?.properties?.photos || []) {
-        if (photo?.id && !isUploaded(photo)) out.push({ folderId: folder.id, itemId: item.id, photoId: photo.id });
+        // A photo kept on another service (a GaiaGPS link) has no file here to send.
+        if (!photo?.id || isUploaded(photo) || linkedPhoto(photo) || isRemovedPhoto(photo)) continue;
+        out.push({ folderId: folder.id, itemId: item.id, photoId: photo.id });
       }
     }
   }
