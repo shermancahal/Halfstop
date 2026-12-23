@@ -331,9 +331,16 @@ async function main() {
    * Playwright failed the whole file there.
    */
   const { chromium } = await import('playwright');
+  /*
+   * WebGL drawn in software unless the windows are shown. A hidden browser
+   * started from a sandboxed shell on a Mac gets no graphics card at all and
+   * every scene came out as "The map could not start"; software drawing is
+   * slower but the same everywhere. HEADED=1 keeps the Mac's own graphics.
+   */
   const launch = () => chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: !process.env.HEADED,
+    args: process.env.HEADED ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
   const failed = [];
   for (const name of names) {
