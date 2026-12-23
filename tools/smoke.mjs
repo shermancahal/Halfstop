@@ -208,6 +208,9 @@ class Popup{constructor(o){this._o=o||{};window.__popupOptions=this._o}setLngLat
 // all — and a stale card is indistinguishable from a live one to a selector.
 setDOMContent(n){const box=document.createElement('div');
 box.className='maplibregl-popup maplibregl-popup-anchor-bottom';
+// The className option lands on the container, as it does in both engines;
+// the docked card on a phone is nothing but a class.
+if(this._o.className)box.classList.add(...String(this._o.className).split(/\s+/).filter(Boolean));
 if(this._o.maxWidth)box.style.maxWidth=this._o.maxWidth;
 const inner=document.createElement('div');inner.className='maplibregl-popup-content';
 // The engine's own close mark, where the engine puts it: first in the card and
@@ -4450,20 +4453,15 @@ console.log('\nOn a touch screen a card closes only by its own controls');
    * with its spot before, so a pan put it off the screen with no way to
    * close it short of finding it again.
    */
-  const docked = await phone.evaluate(async () => {
+  // The stand-in engine cannot pan, so what is checked here is the class and
+  // the stylesheet that outranks the real engine's per-frame position.
+  const docked = await phone.evaluate(() => {
     const card = document.querySelector('.maplibregl-popup, .mapboxgl-popup');
-    const area = window.__map.getContainer().getBoundingClientRect();
-    const was = card.getBoundingClientRect();
-    window.__map.panBy([0, -300], { duration: 0 });
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const now = card.getBoundingClientRect();
-    return {
-      docked: card.classList.contains('card-docked'),
-      atFoot: Math.abs(area.bottom - was.bottom) <= 16,
-      still: Math.abs(now.top - was.top) < 1 && Math.abs(now.left - was.left) < 1,
-    };
+    const style = getComputedStyle(card);
+    return { docked: card.classList.contains('card-docked'), transform: style.transform, bottom: style.bottom };
   });
-  check('docked at the foot of the map, where a pan leaves it', docked, { docked: true, atFoot: true, still: true });
+  check('docked at the foot of the map, out of the engine\'s reach', docked,
+    { docked: true, transform: 'none', bottom: '8px' });
   // A tap on bare map, as the engine reports one.
   await phone.evaluate(() => window.__map.fire('click', {
     point: { x: 200, y: 700 }, lngLat: { lng: -84.2, lat: 35.9 }, originalEvent: {},
@@ -4537,6 +4535,8 @@ await page.waitForTimeout(400);
 await page.locator('.waypoint-edit').first().click();
 await page.waitForTimeout(700);
 check('the editor opens on the pin', await page.locator('.popup-edit').count(), 1);
+check('beside the pin, on a computer, rather than docked',
+  await page.locator('.popup-edit').evaluate((node) => Boolean(node.closest('.card-docked'))), false);
 // The name box is the editor's first line, which is where the card's close
 // mark sits: it ran under the mark, over the end of the name.
 const underClose = await page.evaluate(() => {
