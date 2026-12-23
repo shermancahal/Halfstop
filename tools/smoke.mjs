@@ -5066,6 +5066,8 @@ console.log('\nMoving a saved pin');
     .flatMap((folder) => folder.items || [])
     .find((item) => item.feature?.properties?.name === name)?.feature.geometry.coordinates;
   const pickUp = async () => {
+    await showTab('waypoints');
+    await page.waitForTimeout(300);
     await page.locator('.waypoint-card', { hasText: 'Cave spring' }).first().click();
     await page.waitForTimeout(900);
     await page.locator('.maplibregl-popup .popup-button-row button', { hasText: /^Move$/ }).click();
