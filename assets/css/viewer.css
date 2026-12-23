@@ -293,6 +293,10 @@ html, body { touch-action: pan-x pan-y; }
    positioned map shell, so it hangs from that rather than from the viewport,
    and stays put when the shell is what moved. */
 .toast-stack { position: absolute; z-index: 40; }
+/* While a card is docked at the foot of the map, toasts move to the top,
+   under the search bar: at the foot they covered the card's own buttons,
+   its Close among them. */
+.map-surface:has(.card-docked) .toast-stack { top: 64px; bottom: auto; }
 
 /*
  * Round, and its own size, so it is not read as part of the search bar.

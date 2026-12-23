@@ -220,7 +220,9 @@ if(this._o.closeButton!==false){const x=document.createElement('button');x.type=
 x.className='maplibregl-popup-close-button';x.setAttribute('aria-label','Close popup');x.textContent='\u00d7';
 x.style.position='absolute';x.onclick=()=>this.remove();inner.appendChild(x)}
 inner.appendChild(n);box.appendChild(inner);
-this._n=box;document.body.appendChild(box);return this}
+// Inside the map, as both engines mount it. On the body, a card docked to the
+// foot sat under the phone's tab bar, which a real one never reaches.
+this._n=box;(document.getElementById('map')||document.body).appendChild(box);return this}
 addTo(){return this}remove(){this._n?.remove();return this}}
 class M extends E{constructor(o){super();window.__mapOptions=o;this._s=new Map();this._l=new Map();this._img=new Map();
 this._ready=false;window.__map=this;this._apply(o.style);
