@@ -58,6 +58,7 @@ import { previewFor, swatchSVG, tileURL } from './lib/preview.js';
 import { Account, isConfigured as accountsAvailable, displayName } from './lib/account.js';
 import { createAccountPanel } from './lib/account-panel.js';
 import { wireSettingsMenu as wireSharedSettingsMenu } from './lib/settings-menu.js';
+import { CARD_MARGIN, cardShift, listHeightToFit } from './lib/card-fit.js';
 import {
   formatDD, formatDMS, formatDDM, toUTM, distanceBearing, compassPoint, reverseGeocode, searchPlaces,
   parseCoordinate, lookupProvider, mergeSearchResults, searchCredit,
@@ -547,6 +548,54 @@ const touchScreen = () => globalThis.matchMedia?.('(pointer: coarse)').matches =
 /** The options every map card is made with. */
 function cardOptions(extra = {}) {
   return { ...POPUP_FOCUS, ...extra, ...(touchScreen() ? { closeOnClick: false } : {}) };
+}
+
+/**
+ * A card that has grown, put back where all of it can be seen.
+ *
+ * The engine places a card when it opens and leaves it there. Editing a pin
+ * makes its card taller, and the symbol list taller again, so on a phone the
+ * top of it - the button that says what is chosen, the search box - ran up
+ * under the header. Now the map slides until the card is whole: above the
+ * sheet, inside the map. Where even that cannot fit it, the list of symbols
+ * is the part that gets shorter and scrolls, never the buttons.
+ */
+function keepCardInView(popup) {
+  const map = state.map;
+  const card = popup?.getElement?.();
+  if (!map?.panBy || !card?.isConnected) return;
+  const area = map.getContainer().getBoundingClientRect();
+  const sheet = map.getPadding?.()?.bottom || 0;
+  const top = area.top + CARD_MARGIN;
+  const bottom = area.bottom - sheet - CARD_MARGIN;
+
+  const rows = card.querySelector('.symbol-list:not([hidden]) .symbol-rows');
+  if (rows) {
+    rows.style.maxHeight = '';
+    const fit = listHeightToFit(card.getBoundingClientRect().height, rows.clientHeight, bottom - top);
+    if (fit !== null) rows.style.maxHeight = `${fit}px`;
+  }
+
+  const shift = cardShift(card.getBoundingClientRect(), top, bottom);
+  if (Math.abs(shift) < 1) return;
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  map.panBy([0, -shift], { duration: still ? 0 : 250 });
+}
+
+/**
+ * Watches a card's body and keeps the card in view each time it changes size.
+ * Stops when the card closes.
+ */
+function keepCardInViewAsItGrows(host, popup) {
+  if (!host || typeof ResizeObserver !== 'function' || host.dataset.keptInView) return;
+  host.dataset.keptInView = 'true';
+  let frame = 0;
+  const watcher = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => keepCardInView(popup));
+  });
+  watcher.observe(host);
+  popup.once?.('close', () => { cancelAnimationFrame(frame); watcher.disconnect(); });
 }
 
 /** Whether a card is open that a tap on the map should leave alone. */
@@ -9767,6 +9816,7 @@ function openPopupEditor(host, props, popup) {
   ]);
 
   host.replaceChildren(form);
+  keepCardInViewAsItGrows(host, popup);
   name.focus();
   name.select();
 }
