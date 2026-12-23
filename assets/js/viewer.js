@@ -1403,6 +1403,10 @@ function cacheDom() {
   dom.offline = document.getElementById('offline-panel');
   dom.offlineCount = document.getElementById('offline-count');
   dom.buildStamp = document.getElementById('build-stamp');
+  // The line and, when there is one, the offer of a newer build under it.
+  // Kept out of the page and moved into the settings menu each time it is
+  // drawn (see wireSettingsMenu's footer).
+  dom.buildInfo = dom.buildStamp ? el('div', { class: 'build-info' }, [dom.buildStamp]) : null;
   dom.placeSearch = document.getElementById('place-search');
   dom.placeResults = document.getElementById('place-results');
 }
@@ -3914,6 +3918,10 @@ function wireSettingsMenu() {
     accountPanel: () => accountPanel,
     account: () => state.account || null,
     planExtra: (plan) => upgradePlanBlock(plan, { account: state.account, toast }),
+    // Which build this is, under Privacy, Terms and Help: where somebody
+    // looks for the small print, and out of the panel, where it took a line
+    // at the foot of every tab for something almost nobody needs.
+    footer: () => dom.buildInfo || null,
   });
 }
 

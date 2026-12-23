@@ -2891,6 +2891,14 @@ input.layer-switch:disabled { opacity: .45; cursor: not-allowed; }
 .detail-block[open] > .detail-block-summary::after { transform: rotate(90deg); }
 .detail-block-summary .count { margin-left: 0; }
 
+/* In the settings menu, under Privacy, Terms and Help: small print, set off
+   by a rule, rather than stuck to the foot of the panel. */
+.build-info { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+.build-info .build-stamp {
+  position: static; margin: 0; padding: 0; border: 0; background: none;
+  text-align: left; font-size: .7rem; line-height: 1.45;
+}
+
 /* Shown only when the page is behind what is deployed, which is a state the
    reader can do something about — so it is a button, not a note. */
 .build-newer {

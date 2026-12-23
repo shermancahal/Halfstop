@@ -24,6 +24,9 @@ import { planSummary } from './tiers.js';
  *   account, and a value read too early is a panel that never appears.
  * @param {object|Function} [options.account]      an Account, for the plan summary
  * @param {Function}  [options.planExtra]    (plan) => Node|null, the map's buttons
+ * @param {Function}  [options.footer]       () => Node|null, last in the menu,
+ *   under the legal links: the map's build line. The same node each time, so
+ *   it is moved in rather than rebuilt, and keeps what has been written on it.
  * @param {string}    [options.triggerId]
  * @param {string}    [options.panelId]
  * @param {string}    [options.menuId]
@@ -34,6 +37,7 @@ export function wireSettingsMenu({
   accountPanel = null,
   account = null,
   planExtra = null,
+  footer = null,
   triggerId = 'settings-trigger',
   panelId = 'settings-panel',
   menuId = 'settings-menu',
@@ -156,6 +160,8 @@ export function wireSettingsMenu({
       el('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }),
       el('a', { href: 'faq.html', target: '_blank', rel: 'noopener', text: 'Help' }),
     ]));
+    const foot = footer ? footer() : null;
+    if (foot) drop.append(foot);
 
     // Only if that exact field is still on the page: a redraw that replaced it
     // has nothing to give focus back to, and guessing would be worse.

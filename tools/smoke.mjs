@@ -4737,9 +4737,33 @@ check('all four register under the ids the style asks for', blank.added, [
 check('a name along the top pushes the number down', blank.illinois[1] > 0.1, true);
 check('and one along the bottom pushes it up', blank.tennessee[1] < -0.1, true);
 
-console.log('\nThe build stamp is readable');
-const stamp = (await page.locator('#build-stamp').innerText().catch(() => '')).trim();
-check('build stamp is shown', stamp.length > 0, true);
+console.log('\nThe build stamp is readable, in the settings menu');
+/*
+ * Under Privacy, Terms and Help, where small print is looked for, rather than
+ * a line at the foot of every tab of the panel.
+ */
+const openSettings = async (open) => {
+  const shown = await page.locator('#settings-panel').isVisible();
+  if (shown !== open) await page.click('#settings-trigger');
+  await page.waitForTimeout(200);
+};
+await openSettings(true);
+const buildLine = await page.evaluate(() => {
+  const drop = document.getElementById('settings-panel');
+  const stamp = document.getElementById('build-stamp');
+  const legal = drop?.querySelector('.settings-legal');
+  return {
+    text: (stamp?.innerText || '').trim(),
+    inMenu: Boolean(drop && stamp && drop.contains(stamp)),
+    underLegal: Boolean(legal && stamp && (legal.compareDocumentPosition(stamp) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    inPanel: Boolean(stamp && document.getElementById('panel')?.contains(stamp)),
+  };
+});
+check('build stamp is shown', buildLine.text.length > 0, true);
+check('in the settings menu, under Privacy, Terms and Help',
+  { inMenu: buildLine.inMenu, underLegal: buildLine.underLegal }, { inMenu: true, underLegal: true });
+check('and not at the foot of the panel', buildLine.inPanel, false);
+await openSettings(false);
 
 /*
  * The stale-page notice. Last of everything, because it reloads.
@@ -4751,8 +4775,10 @@ check('build stamp is shown', stamp.length > 0, true);
  * it was mistaken for twice.
  */
 console.log('\nA page running older code than the server says so');
+await openSettings(true);
 check('nothing is claimed while the page is current',
-  await page.locator('.build-newer').count(), 0);
+  await page.locator('#settings-panel .build-newer').count(), 0);
+await openSettings(false);
 check('and no update is offered or announced',
   await page.locator('.update-box').count(), 0);
 
@@ -4774,9 +4800,9 @@ check('once, not on every load after',
 
 pretendNewerBuild = true;
 await page.reload({ waitUntil: 'networkidle' });
-await page.waitForSelector('.build-newer', { timeout: 5000 }).catch(() => {});
+await page.waitForSelector('.update-box:not(.is-done)', { timeout: 5000 }).catch(() => {});
 check('and it offers a reload once the server has moved on',
-  await page.locator('.build-newer').count(), 1);
+  await page.locator('.update-box:not(.is-done)').count(), 1);
 {
   // In a box at the foot of the screen, not only at the foot of the panel.
   const box = page.locator('.update-box:not(.is-done)');
@@ -4786,7 +4812,10 @@ check('and it offers a reload once the server has moved on',
   check('and it is on the screen', await box.isVisible(), true);
   await box.locator('.update-box-close').click();
   check('Not now puts it away', await page.locator('.update-box:not(.is-done)').count(), 0);
-  check('and the line in the panel still offers it', await page.locator('.build-newer').count(), 1);
+  await openSettings(true);
+  check('and the build line in the settings menu still offers it',
+    await page.locator('#settings-panel .build-newer').count(), 1);
+  await openSettings(false);
 }
 
 /*

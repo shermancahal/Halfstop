@@ -432,7 +432,7 @@ export function versionFor({ commits, shallow = false, packageVersion = '' } = {
 }
 
 /**
- * build.json with the app's version in it, for the build line in the panel.
+ * build.json with the app's version in it, for the build line in the settings menu.
  *
  * Written into dist/ before `cap sync` copies it, so the version on the
  * store page is the one the app says it is - which is what a tester reading
