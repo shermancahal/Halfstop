@@ -1221,6 +1221,8 @@ html, body { touch-action: pan-x pan-y; }
 .directions-apps { display: flex; flex-wrap: nowrap; gap: 6px; }
 .directions-apps .button { text-decoration: none; flex: 0 1 auto; min-width: 0; }
 .identify-card .directions-block { margin-top: 11px; }
+/* The apps' marks in black (the ink, so they stay legible on the dark theme). */
+.directions-app svg { color: var(--ink); }
 
 .trip-measured { margin: 8px 0 0; font-size: .86rem; font-weight: 550; color: var(--ink); }
 /* Green, and matching the dashed line on the map, because the note and the

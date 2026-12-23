@@ -2461,6 +2461,20 @@ await page.waitForTimeout(200);
 check('opening it reveals UTM',
   await page.locator('.coord-more[open] .detail-line-label', { hasText: /^UTM$/ }).count(), 1);
 
+// The nearest address is another way of saying where: a fold inside Location,
+// under Other formats, not a section at the foot of the panel.
+const nearest = await page.evaluate(() => {
+  const location = [...document.querySelectorAll('#details-body .detail-block')]
+    .find((block) => /Location/.test(block.querySelector('.detail-block-summary')?.textContent || ''));
+  return {
+    folds: [...(location?.querySelectorAll('.coord-more > .coord-more-summary') || [])].map((node) => node.textContent.trim()),
+    sections: [...document.querySelectorAll('#details-body .detail-block-summary')].map((node) => node.textContent.trim()),
+  };
+});
+check('Nearest place is not a section of its own', nearest.sections.some((title) => /Nearest place/.test(title)), false);
+check('it folds inside Location, under Other formats',
+  !nearest.folds.includes('Nearest place') || nearest.folds.indexOf('Nearest place') === nearest.folds.indexOf('Other formats') + 1, true);
+
 // Who manages the land is part of where the place is: it reads inside Location
 // rather than under a heading three sections further down.
 const sectionOrder = await page.evaluate(() => [...document.querySelectorAll('#details-body h2.panel-title, #details-body .detail-block-summary')]

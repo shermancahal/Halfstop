@@ -9010,15 +9010,14 @@ function showIdentifyResults(position, groups, { pending = false } = {}) {
     if (going.length) {
       rows.push({
         tight: true,
-        // The same icon on each, matching the details panel: they all do the
-        // same thing, so an icon that varies would imply a difference that is
-        // not there. This card has room for the full names.
+        // Each app's own mark, as in the details panel. This card has room
+        // for the full names.
         items: going.map((one) => el('a', {
-          class: 'button button-ghost button-small button-with-icon',
+          class: 'button button-ghost button-small button-with-icon directions-app',
           href: one.url,
           target: '_blank',
           rel: 'noopener noreferrer',
-          html: `${icons.route}<span>${escapeHTML(one.label)}</span>`,
+          html: `${directionsMark(one.id)}<span>${escapeHTML(one.label)}</span>`,
         })),
       });
     }
@@ -10574,7 +10573,7 @@ async function copyText(text) {
  * number of a position, and on a dropped pin it is a lookup rather than a
  * recorded field, which is why the row can arrive late.
  */
-function locationSection(position, { recorded = null } = {}) {
+function locationSection(position, { recorded = null, place = false } = {}) {
   const dd = formatDD(position);
   const dms = formatDMS(position);
   const ddm = formatDDM(position);
@@ -10605,6 +10604,42 @@ function locationSection(position, { recorded = null } = {}) {
     ]),
   ]);
 
+  /*
+   * The nearest address, folded under the other formats.
+   *
+   * It was a section of its own at the foot of the panel. It is another way
+   * of saying where the pin is, so it sits with the coordinates, shut until
+   * asked for and remembered open like the sections are. Looked up over the
+   * network, and taken away again when the answer has nothing in it.
+   */
+  let placeFold = null;
+  if (place) {
+    const placeBody = el('div', { class: 'coord-more-body' }, [
+      el('p', { class: 'hint', style: 'margin:8px 0 0', text: 'Looking up…' }),
+    ]);
+    placeFold = el('details', {
+      class: 'coord-more place-more',
+      open: state.openDetailSections.has('place'),
+      ontoggle: (event) => {
+        const nowOpen = Boolean(event.target.open);
+        if (nowOpen === state.openDetailSections.has('place')) return;
+        if (nowOpen) state.openDetailSections.add('place');
+        else state.openDetailSections.delete('place');
+        rememberOpenSections();
+      },
+    }, [
+      el('summary', { class: 'coord-more-summary', text: 'Nearest place' }),
+      placeBody,
+    ]);
+    reverseGeocode(position, { provider: lookup() }).then((found) => {
+      const rows = [];
+      if (found?.address) rows.push(detailRow('Address', found.address, { copy: found.address }));
+      if (found?.context) rows.push(detailRow('Town', found.context, { copy: found.context }));
+      if (rows.length) placeBody.replaceChildren(...rows);
+      else placeFold.remove();
+    }).catch(() => placeFold.remove());
+  }
+
   // Who manages the land is part of where the place is, not a subject of its
   // own — "public or private" is the second thing anyone asks after "where",
   // and it was three sections away from the coordinates that answer the first.
@@ -10620,6 +10655,7 @@ function locationSection(position, { recorded = null } = {}) {
     body.append(detailRow('Decimal', dd, { copy: dd }));
     if (heightRow) body.append(heightRow);
     if (more) body.append(more);
+    if (placeFold) body.append(placeFold);
     body.append(manager);
   }, { icon: icons.crosshair });
 }
@@ -10865,7 +10901,7 @@ function renderPinDetails(folder, item) {
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
 
   /* where it is */
-  dom.details.append(locationSection([lon, lat], { recorded: recordedHeight }));
+  dom.details.append(locationSection([lon, lat], { recorded: recordedHeight, place: true }));
 
   /* how far it is from you, and how to drive to it */
   const relative = el('div', { class: 'panel-section' }, [
@@ -10912,30 +10948,6 @@ function renderPinDetails(folder, item) {
 
   dom.details.append(weatherSection([lon, lat]));
   dom.details.append(notesSection(folder, item));
-
-  /*
-   * Place — network, so appended when it arrives, and collapsible like the
-   * other sections that are worth having and not worth reading every time.
-   * A street address is confirmation of somewhere you already chose on a map.
-   */
-  let placeBody = null;
-  const placeSection = collapsibleSection('place', 'Nearest place', (body) => {
-    placeBody = el('p', { class: 'hint', style: 'margin:0', text: 'Looking up…' });
-    body.append(placeBody);
-  }, { icon: icons.pin });
-  dom.details.append(placeSection);
-
-  reverseGeocode([lon, lat], { provider: lookup() }).then((place) => {
-    if (!place) {
-      placeSection.remove();
-      return;
-    }
-    const rows = [];
-    if (place.address) rows.push(detailRow('Address', place.address, { copy: place.address }));
-    if (place.context) rows.push(detailRow('Town', place.context, { copy: place.context }));
-    if (!rows.length) { placeSection.remove(); return; }
-    placeBody.replaceWith(el('div', {}, rows));
-  });
 }
 
 /* ---------------- details: land, weather, notes ---------------- */
@@ -11783,26 +11795,28 @@ function directionsRow(position) {
   // No label of its own: the section it sits in is headed Directions.
   return el('div', { class: 'directions-block' }, [
     /*
-     * Words again, and the ordinary button colours.
+     * Each app's mark in black, then its name.
      *
-     * Marks alone were three silhouettes somebody had to learn; the service's
-     * name is the thing being chosen. Every one carries the same icon - the
-     * one on New trip - because they all do the same thing, and an icon that
-     * varies implies a difference that is not there.
-     *
-     * Short names so the three fit on one line at phone width: the block is
-     * headed Directions and the buttons sit under it, so "Maps" on the end of
-     * two of them was saying it twice.
+     * Marks alone were three silhouettes somebody had to learn, so the name
+     * stays; the mark is what the eye finds first, as it does on a phone's
+     * home screen. Short names so the three fit on one line at phone width:
+     * the section is headed Directions, so "Maps" on the end of two of them
+     * was saying it twice.
      */
     el('div', { class: 'directions-apps' }, options.map((one) => el('a', {
-      class: 'button button-ghost button-small button-with-icon',
+      class: 'button button-ghost button-small button-with-icon directions-app',
       href: one.url,
       target: '_blank',
       rel: 'noopener noreferrer',
       title: `Directions in ${one.label}`,
-      html: `${icons.route}<span>${escapeHTML(one.short || one.label)}</span>`,
+      html: `${directionsMark(one.id)}<span>${escapeHTML(one.short || one.label)}</span>`,
     }))),
   ]);
+}
+
+/** The mark on a directions button: the app's own, or the route for one without. */
+function directionsMark(id) {
+  return { apple: icons.appleMaps, google: icons.googleMaps, waze: icons.waze }[id] || icons.route;
 }
 
 function showTripRoute(route, stops) {
