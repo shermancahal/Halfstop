@@ -540,8 +540,8 @@ html, body { touch-action: pan-x pan-y; }
 .folder-actions { display: flex; gap: 7px; margin-bottom: 13px; flex-wrap: wrap; }
 /* New folder and New trip share a line; Import has the next to itself. Three
    on one line clipped "New folder" at the panel's width. */
-#tab-folders > .panel-section > .folder-actions .button { flex: 1 1 calc(50% - 4px); }
-#tab-folders > .panel-section > .folder-actions #import-into-folder { flex: 1 0 100%; }
+#folders-home > .panel-section > .folder-actions .button { flex: 1 1 calc(50% - 4px); }
+#folders-home > .panel-section > .folder-actions #import-into-folder { flex: 1 0 100%; }
 
 /* A pin's link, under its note rather than beside its name: the note is what
    you read, and this is what you do next. */
@@ -2789,28 +2789,15 @@ input.layer-switch:disabled { opacity: .45; cursor: not-allowed; }
 
 
 /* ==========================================================================
-   One "Open a file" block, and foldable detail sections
+   Foldable detail sections
    ========================================================================== */
 
-.files-block > summary,
 .detail-block-summary {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   cursor: pointer; list-style: none;
 }
-.files-block > summary::-webkit-details-marker,
 .detail-block-summary::-webkit-details-marker { display: none; }
 
-.files-block > summary {
-  padding: 9px 11px; border-radius: var(--radius-sm);
-  background: var(--surface-2); border: 1px solid var(--line);
-  font-size: .86rem; font-weight: 600;
-}
-.files-block > summary:hover { border-color: var(--line-strong); }
-.files-block > summary::before { content: '+ '; color: var(--ink-3); }
-.files-block[open] > summary::before { content: '– '; }
-.files-block[open] > summary { margin-bottom: 11px; }
-/* What the block is for: looking at a file, not saving it. */
-.files-hint { margin: 0 0 10px; }
 
 /*
  * The Details panel's own gutter.
@@ -3085,3 +3072,21 @@ body.has-table { overflow: hidden; }
   box-shadow: var(--shadow-md); pointer-events: none;
 }
 .scale-strip:empty { display: none; }
+
+/* Import: a page of its own in the Folders tab, opened by Import. */
+#folders-home[hidden], .import-page[hidden], .loaded-block[hidden], .open-files-link[hidden] { display: none; }
+.import-page .drop-target-label { margin-top: 4px; }
+.import-page .drop-target { margin-bottom: 12px; }
+.loaded-block { margin-top: 16px; }
+.import-subhead {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;
+  font-size: .7rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3);
+}
+.open-files-link {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 9px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2);
+  font: inherit; font-size: .86rem; color: var(--ink); text-align: left; cursor: pointer;
+}
+.open-files-link:hover { background: var(--paper-2); border-color: var(--line-strong); }
+.open-files-link span { flex: 1; min-width: 0; }
+.open-files-link svg { width: 16px; height: 16px; flex: none; color: var(--ink-3); }

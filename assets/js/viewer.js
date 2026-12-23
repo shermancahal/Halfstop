@@ -600,9 +600,17 @@ function pinLinkButton(props, { className = 'button button-ghost button-small' }
   });
 }
 
-const PIN_DISC_RADIUS = ['interpolate', ['linear'], ['zoom'], 8, 6.5, 10, 8.5, 14, 14, 17, 17];
-const PIN_HALO_RADIUS = ['interpolate', ['linear'], ['zoom'], 8, 8.5, 10, 10.5, 14, 16, 17, 19];
-const PIN_ICON_SIZE = ['interpolate', ['linear'], ['zoom'], 8, 0.42, 10, 0.54, 14, 0.89, 17, 1.08];
+/*
+ * Pins grow as you zoom in, from a size that reads at the regional view.
+ *
+ * At zoom 8 to 10, where the map opens over a state or two, a pin was a disc
+ * 13 to 17 pixels across and its symbol too small to tell from the next. They
+ * start at 18 and 22 now and reach the same size as before at street zoom.
+ * The symbol is always the same share of its disc.
+ */
+const PIN_DISC_RADIUS = ['interpolate', ['linear'], ['zoom'], 8, 9, 10, 11, 14, 14, 17, 17];
+const PIN_HALO_RADIUS = ['interpolate', ['linear'], ['zoom'], 8, 11, 10, 13, 14, 16, 17, 19];
+const PIN_ICON_SIZE = ['interpolate', ['linear'], ['zoom'], 8, 0.57, 10, 0.70, 14, 0.89, 17, 1.08];
 
 const FOLDER_LAYERS = [
   'folders-line-casing', 'folders-line', 'folders-point-halo', 'folders-point', 'folders-point-icon',
@@ -1375,7 +1383,12 @@ function cacheDom() {
    * goes on writing into this one element wherever it has been put.
    */
   dom.account = el('div', { id: 'account-panel', role: 'group', 'aria-label': 'Account' });
-  dom.filesBlock = document.getElementById('files-block');
+  dom.foldersHome = document.getElementById('folders-home');
+  dom.importPage = document.getElementById('import-page');
+  dom.importBack = document.getElementById('import-back');
+  dom.importTitle = document.getElementById('import-title');
+  dom.loadedBlock = document.getElementById('loaded-block');
+  dom.openFilesLink = document.getElementById('open-files-link');
   dom.offline = document.getElementById('offline-panel');
   dom.offlineCount = document.getElementById('offline-count');
   dom.buildStamp = document.getElementById('build-stamp');
@@ -1873,6 +1886,7 @@ function setPanelOpen(open) {
 }
 
 function selectTab(name) {
+  if (name !== 'folders') showImportPage(false);
   for (const tab of dom.tabs) {
     const selected = tab.dataset.tab === name;
     tab.setAttribute('aria-selected', String(selected));
@@ -9880,7 +9894,7 @@ function renderDropTarget() {
   if (!dom.dropTarget) return;
   const previous = dom.dropTarget.value;
   dom.dropTarget.replaceChildren(
-    el('option', { value: '', text: 'Just show it on the map' }),
+    el('option', { value: '', text: 'Show it on the map' }),
     ...folderOptions({ label: (folder) => `File waypoints into “${folder.name}”` }),
     el('option', { value: '__new__', text: 'File waypoints into a new folder' }),
   );
@@ -10327,18 +10341,16 @@ function renderMapsTab() {
     }
   }
 
-  // Loaded documents
+  // Loaded documents: listed on the Import page, and named under the folders.
   dom.loadedList.replaceChildren();
   const entries = [...state.documents.values()];
-  dom.loadedCount.textContent = entries.length ? `${entries.length} loaded` : '';
-  if (!entries.length) {
-    dom.loadedList.append(el('p', {
-      class: 'hint',
-      text: 'Nothing open. A file you open is read here in the browser and never uploaded; '
-        + 'file its waypoints into a folder to keep them.',
-    }));
-    return;
+  dom.loadedCount.textContent = entries.length ? String(entries.length) : '';
+  if (dom.loadedBlock) dom.loadedBlock.hidden = !entries.length;
+  if (dom.openFilesLink) {
+    dom.openFilesLink.hidden = !entries.length;
+    dom.openFilesLink.innerHTML = `${icons.upload}<span>${entries.length} file${entries.length === 1 ? '' : 's'} open on the map</span>${icons.chevronRight}`;
   }
+  if (!entries.length) return;
 
   for (const entry of entries) {
     dom.loadedList.append(el('div', { class: `map-entry${entry.key === state.activeKey ? ' is-active' : ''}` }, [
@@ -10368,7 +10380,8 @@ function renderMapsTab() {
         el('button', {
           class: 'icon-button', title: 'File this into a folder',
           'aria-label': `File ${entry.name} into a folder`,
-          html: icons.folder, onclick: () => toggleImportPicker(entry.key),
+          // The picker opens over the folder list, so the folders come back first.
+          html: icons.folder, onclick: () => { showImportPage(false); toggleImportPicker(entry.key); },
         }),
         el('button', {
           class: 'icon-button', title: 'Zoom to this map', 'aria-label': `Zoom to ${entry.name}`,
@@ -11622,12 +11635,39 @@ function wireFolders() {
    * What happens next is already handled: opening a file with no standing
    * destination asks where its waypoints should go.
    */
-  dom.importIntoFolder?.addEventListener('click', () => dom.fileInput?.click());
+  dom.importIntoFolder?.addEventListener('click', () => showImportPage(true));
+  dom.importBack?.addEventListener('click', () => showImportPage(false));
+  dom.openFilesLink?.addEventListener('click', () => showImportPage(true));
+  withIcon(dom.importBack, icons.chevronLeft);
+  if (dom.importTitle) dom.importTitle.innerHTML = `${icons.upload}<span>Import</span>`;
 
   // A mark apiece, so three buttons in a row are told apart before they are read.
   withIcon(dom.newFolder, icons.folder);
   withIcon(dom.newTrip, icons.route);
   withIcon(dom.importIntoFolder, icons.upload);
+}
+
+/**
+ * The Import page, in place of the folders, or the folders again.
+ *
+ * Import used to open the file picker straight away, and opening a file just
+ * to look at it was a second place further down the tab, Files on the map,
+ * with its own drop zone. They were the same act with the destination chosen
+ * in two places. Now Import is one page: where a file's waypoints go, the
+ * drop zone, and the files open on the map.
+ */
+function showImportPage(open) {
+  if (!dom.importPage || !dom.foldersHome) return;
+  if (open === !dom.importPage.hidden) return;
+  dom.importPage.hidden = !open;
+  dom.foldersHome.hidden = open;
+  if (open) {
+    renderDropTarget();
+    dom.importBack?.scrollIntoView({ block: 'nearest' });
+    dom.importBack?.focus({ preventScroll: true });
+  } else {
+    (dom.foldersHome.querySelector('#import-into-folder:not([hidden])') || null)?.focus?.({ preventScroll: true });
+  }
 }
 
 /*

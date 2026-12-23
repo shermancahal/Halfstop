@@ -958,7 +958,8 @@ check('a tap on a group zooms in until it comes apart', groupTap.zoom, 11);
 check('centered on the group', [groupTap.center.lng, groupTap.center.lat], [-84.1, 35.9]);
 check('and drops no pin there', groupTap.dropped, 0);
 // Bigger as you zoom in: at street zoom the symbol matters most, and it was
-// the same sixteen pixels there as on a state-wide view.
+// the same sixteen pixels there as on a state-wide view. And big enough to
+// read at the regional view the map opens on: an 18-pixel disc at zoom 8.
 const pinGrowth = await page.evaluate(() => {
   const spec = window.__map._l?.get('folders-point');
   const icon = window.__map._l?.get('folders-point-icon');
@@ -972,8 +973,9 @@ const pinGrowth = await page.evaluate(() => {
     glyph: [at(icon.layout['icon-size'], 8), at(icon.layout['icon-size'], 14)],
   };
 });
-check('a pin grows past zoom 10', pinGrowth.disc[1] > pinGrowth.disc[0] * 1.8, true);
-check('and its symbol grows with it', pinGrowth.glyph[1] > pinGrowth.glyph[0] * 1.8, true);
+check('a pin grows past zoom 10', pinGrowth.disc[1] > pinGrowth.disc[0] * 1.4, true);
+check('and its symbol grows with it', pinGrowth.glyph[1] > pinGrowth.glyph[0] * 1.4, true);
+check('while it reads at the zoomed-out view', pinGrowth.disc[0] >= 9 && pinGrowth.glyph[0] >= 0.55, true);
 check('from the pin set', openFilePins.named, 'pin-');
 // The disc is the pin's color - the palette color nearest the file's own,
 // which documentData puts on each point - not a white disc with a ring.
@@ -1340,16 +1342,61 @@ await showTab('folders');
 await page.waitForTimeout(200);
 
 /*
+ * Import is one page: where a file's waypoints go, the drop zone, and the
+ * files open on the map.
+ *
+ * It was two places - Import, which went straight to the file picker, and
+ * Files on the map further down the tab with a drop zone of its own. Import
+ * now opens a page in place of the folders, titled Import, and the folders
+ * name the files open on the map with a way to that page.
+ */
+console.log('\nImport is one page, with the files open on the map');
+const importLook = () => page.evaluate(() => {
+  const target = document.getElementById('drop-target');
+  return {
+    page: !document.getElementById('import-page')?.hidden,
+    folders: !document.getElementById('folders-home')?.hidden,
+    title: document.getElementById('import-title')?.textContent.trim(),
+    first: target?.options[0]?.textContent.trim(),
+    choices: [...(target?.options || [])].map((option) => option.textContent.trim()),
+    dropzone: Boolean(document.querySelector('#import-page #dropzone')),
+    listed: document.querySelectorAll('#import-page #loaded-list .map-entry').length,
+    link: document.getElementById('open-files-link')?.hidden ? '' : document.getElementById('open-files-link')?.textContent.trim(),
+    nothingOpen: /Nothing open/.test(document.getElementById('tab-folders')?.textContent || ''),
+    oldBlock: Boolean(document.getElementById('files-block')),
+    focus: document.activeElement?.id || '',
+  };
+});
+let imp = await importLook();
+check('Files on the map is gone from the Folders tab', imp.oldBlock, false);
+check('the folders say a file is open on the map', /^\d+ files? open on the map$/.test(imp.link), true);
+check('and nothing says "Nothing open"', imp.nothingOpen, false);
+await page.evaluate(() => document.getElementById('import-into-folder').click());
+await page.waitForTimeout(250);
+imp = await importLook();
+check('Import opens a page in place of the folders', [imp.page, imp.folders], [true, false]);
+check('titled Import', imp.title, 'Import');
+check('which asks first what happens when a file opens', imp.first, 'Show it on the map');
+check('or which folder its waypoints go into',
+  imp.choices.some((text) => /^File waypoints into /.test(text)) && imp.choices.includes('File waypoints into a new folder'), true);
+check('then the drop zone, and the file open on the map', [imp.dropzone, imp.listed > 0], [true, true]);
+check('with the way back focused', imp.focus, 'import-back');
+await shot(page.locator('#import-page'), 'import-page');
+await page.locator('#import-back').click();
+await page.waitForTimeout(200);
+imp = await importLook();
+check('back shows the folders again', [imp.page, imp.folders], [false, true]);
+await page.locator('#open-files-link').click();
+await page.waitForTimeout(200);
+check('and the open-files line opens the same page', (await importLook()).page, true);
+
+/*
  * Filing an already-open file happens on that file's own row.
  *
  * Which is the question the old button asked first - "which open file?" - and
- * the row has already answered it, so the picker opens on that file.
+ * the row has already answered it, so the picker opens on that file, over the
+ * folders it files into.
  */
-await page.locator('#files-block > summary').click();
-await page.waitForTimeout(200);
-// It was taken for an import. It opens a file to look at, and says so.
-check('Files on the map says it shows a file without saving it',
-  /without saving it/.test(await page.locator('#files-block .files-hint').innerText()), true);
 const fileRow = page.locator('#loaded-list .map-entry').first();
 check('an open file offers to file itself into a folder',
   await fileRow.locator('[title="File this into a folder"]').count(), 1);
@@ -1365,13 +1412,13 @@ const picked = await page.evaluate(() => {
     // Compared against the row rather than a literal: the claim is that the
     // picker opens on the file you pressed, whatever that file is called.
     row: document.querySelector('#loaded-list .map-entry .map-entry-name')?.textContent.trim(),
+    folders: !document.getElementById('folders-home')?.hidden,
   };
 });
 check('and the picker opens on the file that asked for it', picked?.chosen, picked?.row);
 check('which is a file, not an empty select', Boolean(picked?.row), true);
+check('shown over the folders, which come back for it', picked?.folders, true);
 await page.locator('#folder-list .picker .button-ghost').click();
-await page.waitForTimeout(200);
-await page.locator('#files-block > summary').click();
 await page.waitForTimeout(200);
 
 /*

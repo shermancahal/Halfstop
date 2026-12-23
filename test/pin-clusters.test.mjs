@@ -32,6 +32,11 @@ test('pin clusters: every pin stands alone from street zoom in', () => {
   assert.ok(PIN_CLUSTER_OPTIONS.clusterRadius >= 30 && PIN_CLUSTER_OPTIONS.clusterRadius <= 60);
 });
 
+test('pin clusters: a pair or a few pins near each other are drawn as pins, not a group', () => {
+  // A "2" outside Cambridge, Ohio was two pins with room around them. Only a crowd groups.
+  assert.ok(PIN_CLUSTER_OPTIONS.clusterMinPoints >= 4);
+});
+
 test('pin clusters: the filters split groups from single pins', () => {
   assert.deepEqual(IS_CLUSTER, ['has', 'point_count']);
   assert.deepEqual(NOT_CLUSTER, ['!', IS_CLUSTER]);

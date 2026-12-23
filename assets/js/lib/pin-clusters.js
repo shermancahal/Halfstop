@@ -19,15 +19,17 @@
 import { PIN_INK } from './pin-icons.js';
 
 /*
- * Grouped within 60 pixels, and never past zoom 13.
+ * Grouped only where five or more crowd within 45 pixels, and never past zoom 13.
  *
- * 60 is the engine's usual reach and a little more: over a few thousand pins
- * a regional view comes down to a few dozen groups rather than a hundred and
- * fifty, which is the consolidation asked for. At zoom 14 and in, which is
- * where "Zoom to" lands and where the symbols are big enough to read, every
- * pin is drawn - even two at the same spot.
+ * Grouping any two pins that were near each other was too eager: a pair
+ * outside a town, plainly two pins with room around them, became a "2" that
+ * had to be tapped to be read. A group now needs five pins within 45 pixels,
+ * about two pins' width at the regional view, which is a crowd that would hide
+ * the map; fewer than that are drawn as themselves even if they touch. Over a
+ * city with hundreds of pins the groups form as before. At zoom 14 and in,
+ * where "Zoom to" lands, every pin is drawn.
  */
-export const PIN_CLUSTER_OPTIONS = { cluster: true, clusterRadius: 60, clusterMaxZoom: 13 };
+export const PIN_CLUSTER_OPTIONS = { cluster: true, clusterRadius: 45, clusterMinPoints: 5, clusterMaxZoom: 13 };
 
 /** Filters for the two kinds of feature a clustered source hands back. */
 export const IS_CLUSTER = ['has', 'point_count'];

@@ -293,6 +293,7 @@
         </div>
 
         <div id="tab-folders" role="tabpanel" hidden>
+          <div id="folders-home">
           <div class="panel-section">
             <h2 class="panel-title">
               <span>Your folders</span>
@@ -304,6 +305,11 @@
               <button class="button button-secondary button-small" id="import-into-folder" type="button">Import</button>
             </div>
             <div id="folder-list"></div>
+            <button class="open-files-link" id="open-files-link" type="button" hidden></button>
+            <p class="hint" id="folder-storage-note" style="margin-top:12px">
+              Folders are kept on this device until you sign in. Signed in, they sync to your
+              other devices. To keep a copy anywhere else, export a folder as GPX.
+            </p>
           </div>
           <div class="panel-section">
             <h2 class="panel-title">
@@ -312,28 +318,25 @@
             </h2>
             <div id="offline-saved"></div>
           </div>
-          <div class="panel-section">
-            <details class="files-block" id="files-block">
-              <summary class="files-summary">
-                <span>Files on the map</span>
-                <span class="count" id="loaded-count"></span>
-              </summary>
-              <p class="hint files-hint">Opens a file to look at on the map without saving it. To keep its waypoints, pick a folder under <b>When a file opens</b>.</p>
-              <div class="dropzone" id="dropzone" role="button" tabindex="0">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
-                <b>Drop a file here, or click to choose</b>
-                GPX · KML · KMZ · GeoJSON · Google Maps lists
-              </div>
-              <input type="file" id="file-input" multiple accept=".gpx,.kml,.kmz,.geojson,.json,.csv" hidden>
-              <label class="drop-target-label" for="drop-target">When a file opens</label>
-              <select id="drop-target" class="drop-target"></select>
+          </div>
+
+          <!-- Import: a page of its own in place of the folders, opened by Import. -->
+          <div class="panel-section import-page" id="import-page" hidden>
+            <button class="layer-back" id="import-back" type="button">Folders</button>
+            <h3 class="layer-page-title" id="import-title">Import</h3>
+            <label class="drop-target-label" for="drop-target">When a file opens</label>
+            <select id="drop-target" class="drop-target"></select>
+            <div class="dropzone" id="dropzone" role="button" tabindex="0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+              <b>Drop a file here, or click to choose</b>
+              GPX · KML · KMZ · GeoJSON · Google Maps lists
+            </div>
+            <input type="file" id="file-input" multiple accept=".gpx,.kml,.kmz,.geojson,.json,.csv" hidden>
+            <div class="loaded-block" id="loaded-block" hidden>
+              <div class="import-subhead"><span>On the map</span><span class="count" id="loaded-count"></span></div>
               <div id="loaded-list"></div>
-              <div id="catalog-list" hidden></div>
-            </details>
-            <p class="hint" id="folder-storage-note" style="margin-top:12px">
-              Folders are kept on this device until you sign in. Signed in, they sync to your
-              other devices. To keep a copy anywhere else, export a folder as GPX.
-            </p>
+            </div>
+            <div id="catalog-list" hidden></div>
           </div>
         </div>
 
