@@ -59,7 +59,7 @@ import { previewFor, swatchSVG, tileURL } from './lib/preview.js';
 import { Account, isConfigured as accountsAvailable, displayName } from './lib/account.js';
 import { createAccountPanel } from './lib/account-panel.js';
 import { wireSettingsMenu as wireSharedSettingsMenu } from './lib/settings-menu.js';
-import { CARD_MARGIN, cardShift, listHeightToFit } from './lib/card-fit.js';
+import { CARD_MARGIN, cardShift, listHeightToFit, shiftAboveCard } from './lib/card-fit.js';
 import {
   formatDD, formatDMS, formatDDM, toUTM, distanceBearing, compassPoint, reverseGeocode, searchPlaces,
   parseCoordinate, lookupProvider, mergeSearchResults, searchCredit,
@@ -546,9 +546,43 @@ const POPUP_FOCUS = { focusAfterOpen: false };
  */
 const touchScreen = () => globalThis.matchMedia?.('(pointer: coarse)').matches === true;
 
+/*
+ * On a phone a card is docked at the foot of the map.
+ *
+ * Reported from the 1.1 TestFlight build: the card rode along with the spot
+ * it was about, so after a pan it was off the screen and the only way to close
+ * it was to find it again. Docked, it slides up from the bottom and stays
+ * there while the map moves underneath, until its own Close or cross. The
+ * engine still places it on every frame; the stylesheet's `.card-docked`
+ * rules outrank the engine's inline position, so nothing here has to fight
+ * the engine's update loop.
+ *
+ * Computers and tablets keep the card beside its spot, where there is room.
+ */
+const CARD_DOCKED = 'card-docked';
+/** What a docked card leaves clear above it: the stylesheet's 76px, the same number. */
+const DOCKED_CARD_CLEAR = 76;
+
 /** The options every map card is made with. */
 function cardOptions(extra = {}) {
-  return { ...POPUP_FOCUS, ...extra, ...(touchScreen() ? { closeOnClick: false } : {}) };
+  const docked = sheetLayout();
+  const className = [extra.className, docked ? CARD_DOCKED : ''].filter(Boolean).join(' ');
+  return {
+    ...POPUP_FOCUS, ...extra, ...(className ? { className } : {}),
+    ...(touchScreen() ? { closeOnClick: false } : {}),
+  };
+}
+
+/** Whether a card is docked at the foot of the map. */
+const cardDocked = (popup) => Boolean(popup?.getElement?.()?.classList.contains(CARD_DOCKED));
+
+/**
+ * Once a docked card is open, slide the map if the card covers the spot it is
+ * about, so the two can be seen together. A card beside its spot needs none.
+ */
+function settleCard(popup) {
+  if (!cardDocked(popup)) return;
+  requestAnimationFrame(() => keepCardInView(popup));
 }
 
 /**
@@ -570,11 +604,31 @@ function keepCardInView(popup) {
   const top = area.top + CARD_MARGIN;
   const bottom = area.bottom - sheet - CARD_MARGIN;
 
+  const docked = cardDocked(popup);
   const rows = card.querySelector('.symbol-list:not([hidden]) .symbol-rows');
   if (rows) {
     rows.style.maxHeight = '';
-    const fit = listHeightToFit(card.getBoundingClientRect().height, rows.clientHeight, bottom - top);
+    // A docked card's own height is already capped by the stylesheet, so its
+    // content's full height is the one to measure, against that cap.
+    const prefix = state.engine === 'mapbox' ? 'mapboxgl' : 'maplibregl';
+    const content = card.querySelector(`.${prefix}-popup-content`);
+    const height = docked && content ? content.scrollHeight : card.getBoundingClientRect().height;
+    const room = docked ? area.height - sheet - DOCKED_CARD_CLEAR : bottom - top;
+    const fit = listHeightToFit(height, rows.clientHeight, room);
     if (fit !== null) rows.style.maxHeight = `${fit}px`;
+  }
+
+  if (docked) {
+    // The card cannot move; what can be kept in sight is the spot it is
+    // about, above it and below the search bar.
+    const lngLat = popup.getLngLat?.();
+    if (!lngLat) return;
+    const point = map.project(lngLat);
+    const shift = shiftAboveCard(point.y, card.getBoundingClientRect().top - area.top, CARD_MARGIN + 56);
+    if (Math.abs(shift) < 1) return;
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    map.panBy([0, shift], { duration: still ? 0 : 250 });
+    return;
   }
 
   const shift = cardShift(card.getBoundingClientRect(), top, bottom);
@@ -2019,6 +2073,8 @@ function syncSheetPadding() {
   const bottom = sheetLayout() && !dom.panel.hidden ? Math.round(height * SHEET_SHARE) : 0;
   const now = map.getPadding() || {};
   if ((now.bottom || 0) === bottom && !now.top && !now.left && !now.right) return;
+  // A docked card sits on the sheet's top edge rather than under the sheet.
+  box.style.setProperty('--card-dock', `${bottom}px`);
   const center = map.unproject([width / 2, (height - bottom) / 2]);
   map.jumpTo({ center, padding: { top: 0, right: 0, bottom, left: 0 } });
 }
@@ -8966,6 +9022,7 @@ function showDropPin(position, { name = '' } = {}) {
   }).catch(() => { weatherLine.textContent = 'unavailable'; });
 
   popup.setDOMContent(content).addTo(state.map);
+  settleCard(popup);
 }
 
 
@@ -9361,6 +9418,7 @@ function showIdentifyResults(position, groups, { pending = false } = {}) {
   ]));
 
   popup.setDOMContent(content).addTo(state.map);
+  settleCard(popup);
   return { popup, body };
 }
 
@@ -9848,6 +9906,7 @@ function showFeaturePopup(feature, lngLat, { edit = false, identity = null } = {
     : saveToFolderActions(feature, popup));
 
   popup.setDOMContent(content).addTo(state.map);
+  settleCard(popup);
 
   // Opened from an edit button rather than from the map: skip the read-only
   // step nobody asked for.

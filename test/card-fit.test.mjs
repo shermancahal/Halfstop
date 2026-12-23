@@ -36,3 +36,25 @@ test('card fit: the list gets shorter by what will not fit, down to about three 
   assert.equal(listHeightToFit(380, 236, 160), CARD_LIST_LEAST, 'never less than a few rows');
   assert.equal(listHeightToFit(380, 236, 380), null, 'exactly enough room is room');
 });
+
+test('a docked card leaves a spot it does not cover where it is', async () => {
+  const { shiftAboveCard } = await import('../assets/js/lib/card-fit.js');
+  // A 700px map, card from 420 down, nothing allowed above 64.
+  assert.equal(shiftAboveCard(250, 420, 64), 0);
+  assert.equal(shiftAboveCard(88, 420, 64), 0);
+});
+
+test('a docked card brings a spot it covers up into the middle of the map above it', async () => {
+  const { shiftAboveCard } = await import('../assets/js/lib/card-fit.js');
+  // Under the card: the spot goes to (64 + 420) / 2 = 242.
+  assert.equal(shiftAboveCard(600, 420, 64), 358);
+  // Just above the card's edge counts as covered: too close to read.
+  assert.equal(shiftAboveCard(410, 420, 64), 168);
+  // Under the search bar: brought down, a negative pan.
+  assert.equal(shiftAboveCard(30, 420, 64), -212);
+});
+
+test('a docked card with no room above it asks for no pan', async () => {
+  const { shiftAboveCard } = await import('../assets/js/lib/card-fit.js');
+  assert.equal(shiftAboveCard(600, 40, 64), 0);
+});

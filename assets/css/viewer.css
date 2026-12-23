@@ -443,6 +443,38 @@ html, body { touch-action: pan-x pan-y; }
   color: var(--ink); background: var(--surface-2);
 }
 .maplibregl-popup-tip, .mapboxgl-popup-tip { border-top-color: var(--popup-bg) !important; border-bottom-color: var(--popup-bg) !important; }
+
+/*
+ * On a phone, a card docked at the foot of the map (`.card-docked`, set by
+ * cardOptions in viewer.js on the sheet layout).
+ *
+ * It slides up from the bottom and stays there while the map is panned, so
+ * it can always be read and closed; before, it rode along with its spot and
+ * ended up off the screen. The engine writes the card's position inline on
+ * every frame, and these rules outrank it rather than fight it. The bottom
+ * follows the sheet (`--card-dock`, its height when it is up), so the card
+ * sits on the sheet's edge rather than under it. The slide is `translate`,
+ * not `transform`, which is the property the engine owns.
+ */
+.maplibregl-popup.card-docked, .mapboxgl-popup.card-docked {
+  transform: none !important;
+  top: auto !important; left: 8px !important; right: 8px !important;
+  bottom: calc(var(--card-dock, 0px) + 8px) !important;
+  width: auto !important; max-width: 520px !important; margin-inline: auto;
+  max-height: calc(100% - var(--card-dock, 0px) - 76px);
+  display: flex; flex-direction: column;
+  animation: card-dock-in .22s ease-out;
+}
+.card-docked .maplibregl-popup-tip, .card-docked .mapboxgl-popup-tip { display: none; }
+.card-docked .maplibregl-popup-content, .card-docked .mapboxgl-popup-content {
+  max-width: none; flex: 0 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: 0 -4px 22px rgba(0, 0, 0, .24), var(--shadow-lg);
+}
+@keyframes card-dock-in { from { translate: 0 calc(100% + 16px); } }
+@media (prefers-reduced-motion: reduce) {
+  .maplibregl-popup.card-docked, .mapboxgl-popup.card-docked { animation: none; }
+}
 .maplibregl-ctrl-attrib, .mapboxgl-ctrl-attrib { background: color-mix(in srgb, var(--surface) 84%, transparent) !important; }
 
 /*

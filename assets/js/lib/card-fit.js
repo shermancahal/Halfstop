@@ -43,3 +43,23 @@ export function cardShift(card, top, bottom) {
   if (card.bottom > bottom) return Math.max(bottom - card.bottom, top - card.top);
   return 0;
 }
+
+/**
+ * How far to slide the map so the place a docked card is about stays in sight.
+ *
+ * On a phone the card sits at the foot of the map, still while the map moves,
+ * so it can always be read and closed. What it can do instead is cover the
+ * spot that was tapped. A spot clear of the card (and of the top edge) is left
+ * alone; one under it is brought to the middle of the map above the card.
+ *
+ * @param {number} pointY   the spot's height on the map, from the map's top
+ * @param {number} cardTop  the card's top, from the map's top
+ * @param {number} top      the highest the spot may sit, from the map's top
+ * @returns {number}        pixels to pan down (the map's content moves up)
+ */
+export function shiftAboveCard(pointY, cardTop, top = 0) {
+  const clear = 24;
+  if (!(cardTop > top)) return 0;
+  if (pointY >= top + clear && pointY <= cardTop - clear) return 0;
+  return Math.round(pointY - (top + (cardTop - top) / 2));
+}

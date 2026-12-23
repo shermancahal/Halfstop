@@ -4445,6 +4445,25 @@ console.log('\nOn a touch screen a card closes only by its own controls');
   check('as a window rather than the whole screen', before.width > 0 && before.width < 390, true);
   check('made not to close when the map is tapped', before.closeOnClick, false);
   check('and the map buttons are a finger\'s size', before.button, 38);
+  /*
+   * Docked at the foot of the map, and left there by a pan. It rode along
+   * with its spot before, so a pan put it off the screen with no way to
+   * close it short of finding it again.
+   */
+  const docked = await phone.evaluate(async () => {
+    const card = document.querySelector('.maplibregl-popup, .mapboxgl-popup');
+    const area = window.__map.getContainer().getBoundingClientRect();
+    const was = card.getBoundingClientRect();
+    window.__map.panBy([0, -300], { duration: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const now = card.getBoundingClientRect();
+    return {
+      docked: card.classList.contains('card-docked'),
+      atFoot: Math.abs(area.bottom - was.bottom) <= 16,
+      still: Math.abs(now.top - was.top) < 1 && Math.abs(now.left - was.left) < 1,
+    };
+  });
+  check('docked at the foot of the map, where a pan leaves it', docked, { docked: true, atFoot: true, still: true });
   // A tap on bare map, as the engine reports one.
   await phone.evaluate(() => window.__map.fire('click', {
     point: { x: 200, y: 700 }, lngLat: { lng: -84.2, lat: 35.9 }, originalEvent: {},
