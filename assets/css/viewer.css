@@ -457,6 +457,9 @@ html, body { touch-action: pan-x pan-y; }
  * not `transform`, which is the property the engine owns.
  */
 .maplibregl-popup.card-docked, .mapboxgl-popup.card-docked {
+  /* Absolute already in both engines; said here so the card does not depend
+     on the engine's stylesheet having loaded first. */
+  position: absolute;
   transform: none !important;
   top: auto !important; left: 8px !important; right: 8px !important;
   bottom: calc(var(--card-dock, 0px) + 8px) !important;
