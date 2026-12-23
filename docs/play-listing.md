@@ -39,9 +39,9 @@ Halfstop is a map for photographers. Use it before a trip to look over the groun
 THE MAP
 • USGS topographic maps, aerial imagery, hillshade and contours
 • National forest, BLM, state land, wilderness and park boundaries, so you know where you can set up
-• Forest road numbers and drone ceilings
+• Forest Service trails by name, forest road numbers and drone ceilings
 • A color scale along the bottom of the map for every layer read by its colors
-• Weather maps: radar, temperature, cloud cover, wind, rain, snow, fog and storm tracks (Premium)
+• Weather maps: radar, temperature, cloud cover, wind, rain, snow, fog and storm tracks, with the forecast for the middle of the map (Premium)
 • Offline map downloads for places with no signal (Premium)
 
 SCOUT AND PIN
@@ -83,16 +83,16 @@ Maps are for planning. Carry a paper map where it matters, and use your own judg
 ```
 
 **Release notes** (Release → Production → Create new release; 500 at most -
-this one is 455). The same text as the App Store's What's New, word for word:
+this one is 487). The same text as the App Store's What's New, word for word:
 
 ```
 • On a phone, Layers, Folders, Waypoints and Details are tabs along the bottom, and the panel slides up halfway so the map stays in view
 • Move a saved pin: tap it, press Move and drag it
 • 71 pin symbols in nine groups, white on eight bright colors
 • Crowded pins merge into one marker with a count
-• Layers opens on what is on the map
-• One Import page for your files
-• Fixed: photos on pins from GaiaGPS, and the map slowing down the longer it was open
+• New layer: Forest Service trails, each named on the map
+• Forecast layers show the value at the map's center
+• Fixed: GaiaGPS pin photos, and the map slowing down the longer it was open
 ```
 
 **Graphics**
