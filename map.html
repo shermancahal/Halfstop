@@ -195,11 +195,12 @@
   <div class="app-body">
 
     <!--
-      The four things the panel holds, down the left edge, on a wide screen.
-      Each opens the panel on its own tab, and pressing the one that is open
-      shuts it - the way a field app's tool rail works, and one press instead
-      of a menu button and then a tab. On a phone there is no width to give a
-      rail, so the menu button and the tabs inside the panel stay.
+      The four things the panel holds. Down the left edge on a wide screen or
+      an iPad held upright; along the bottom on a phone, where the panel rises
+      over the map as a sheet. Each opens the panel on its own tab, and
+      pressing the one that is open shuts it - one press, where it used to be
+      a menu button and then a tab. A phone on its side has the height for
+      neither, so it keeps the menu button and the tabs inside the panel.
     -->
     <nav class="rail" id="rail" aria-label="Panels">
       <button class="rail-button" type="button" data-tab="layers" aria-controls="panel" aria-pressed="false">
@@ -229,6 +230,9 @@
     </nav>
 
     <aside class="panel" id="panel" aria-label="Map controls">
+      <!-- The sheet's handle on a phone: drag it up for the whole screen,
+           down to put the sheet away. Tapping it does the same in steps. -->
+      <div class="sheet-grip" id="sheet-grip" aria-hidden="true"></div>
       <!--
         Two glyphs, one button, because it is two gestures.
         On a phone the panel is an overlay lying on top of the map and the

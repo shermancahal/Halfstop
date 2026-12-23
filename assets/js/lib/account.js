@@ -2007,7 +2007,19 @@ export class Account extends EventTarget {
         return null;
       }
 
-      const result = mergeFolders(local, remote, shared);
+      /*
+       * Merged against the folders as they are now, not as they were before the
+       * server answered.
+       *
+       * `local` was copied before pullShared went out, and the merge used to
+       * work from that copy - so anything changed while the sync waited on the
+       * network (a pin's color picked a moment after switching back to the
+       * tab, which is when Supabase announces the sign-in again and a sync
+       * starts) was folded into a collection that predated it and then written
+       * over the store, and the change was gone. Copied here, with nothing
+       * awaited between this and replaceAll, no edit can fall into the gap.
+       */
+      const result = mergeFolders(this.folders.snapshot(), remote, shared);
 
       this.folders.replaceAll(result.merged);
 

@@ -91,8 +91,9 @@ test('pins: an emoji Gaia wrote resolves, and an unknown one resolves to nothing
  */
 test('pins: the ring is the pin\'s own colour, else ink', () => {
   assert.equal(pinColorFor({ icon: 'tower' }), PIN_INK);
-  assert.equal(pinColorFor({ icon: 'tower', color: '#3d5afe' }), '#3d5afe', 'a palette color stands');
-  assert.equal(pinColorFor({ icon: 'tower', color: '#2D3FC7' }), '#3d5afe', 'an older blue is drawn as the palette blue');
+  assert.equal(pinColorFor({ icon: 'tower', color: '#1a7fe0' }), '#1a7fe0', 'a palette color stands');
+  assert.equal(pinColorFor({ icon: 'tower', color: '#2D3FC7' }), '#1a7fe0', 'an older blue is drawn as the palette blue');
+  assert.equal(pinColorFor({ icon: 'tower', color: '#3d5afe' }), '#1a7fe0', 'and so is the indigo the palette dropped');
   assert.equal(pinColorFor({}), PIN_INK);
   assert.equal(pinColorFor(null), PIN_INK);
   assert.equal(getPinIcon('no-such-icon').id, DEFAULT_PIN_ICON);

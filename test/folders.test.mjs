@@ -295,7 +295,7 @@ test('editItem changes the text you write, not the styling', () => {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [-84, 35] },
     // A palette color, since an import snaps to the nearest one on the way in.
-    properties: { name: 'Waypoint 214', kind: 'waypoint', color: '#008f8c', icon: 'water' },
+    properties: { name: 'Waypoint 214', kind: 'waypoint', color: '#1a7fe0', icon: 'water' },
   }]);
 
   const [item] = store.get(folder.id).items;
@@ -308,7 +308,7 @@ test('editItem changes the text you write, not the styling', () => {
   assert.equal(props.name, 'Spring below the ford');
   assert.equal(props.description, 'Runs clear all summer.');
   // Styling is styleItems' job and must survive a text edit untouched.
-  assert.equal(props.color, '#008f8c');
+  assert.equal(props.color, '#1a7fe0');
   assert.equal(props.icon, 'water');
 });
 
@@ -620,14 +620,14 @@ test('folders: a link can be named, and clearing the address clears the name', (
 });
 
 /*
- * Twelve bright colors, picked to be found on any basemap, and every one dark
+ * Eight bright colors, picked to be found on any basemap, and every one dark
  * enough to carry the white symbol a pin is drawn with, to the 3:1 asked of
  * icons and other graphics. A pale color added later fails here rather than
  * on the map.
  */
-test('colors: twelve bright ones, each carrying white at 3:1 or better', () => {
-  assert.equal(FOLDER_COLORS.length, 12);
-  assert.equal(new Set(FOLDER_COLORS).size, 12, 'and no color is listed twice');
+test('colors: eight bright ones, each carrying white at 3:1 or better', () => {
+  assert.equal(FOLDER_COLORS.length, 8);
+  assert.equal(new Set(FOLDER_COLORS).size, 8, 'and no color is listed twice');
   for (const hex of FOLDER_COLORS) {
     assert.match(hex, /^#[0-9a-f]{6}$/, `${hex} is not a plain hex`);
     assert.ok(contrastWithWhite(hex) >= 3, `${COLOR_NAMES[hex]} is ${contrastWithWhite(hex).toFixed(2)}:1 against white`);
@@ -680,17 +680,19 @@ test('colors: a color is read as a color, not as a string', () => {
 test('colors: anything else lands on the palette color of its hue', () => {
   const expect = {
     // GaiaGPS's red, yellow, green, sky, blue and brown.
-    '#f42410': 'Red', '#ffef00': 'Gold', '#4abd32': 'Lime', '#0479ff': 'Sky', '#2d3fc7': 'Blue', '#784D3E': 'Brown',
-    // The natural palette this one replaced, so a pin saved in it keeps its hue.
-    '#2a2118': 'Ink', '#a8321e': 'Red', '#a3541e': 'Brown', '#8f6a0c': 'Gold', '#4f7a24': 'Lime',
-    '#21573a': 'Green', '#16706f': 'Teal', '#2b52a3': 'Sky', '#713f80': 'Purple', '#922a52': 'Pink',
-    '#6e4a2c': 'Brown', '#5c625a': 'Ink',
+    '#f42410': 'Red', '#ffef00': 'Gold', '#4abd32': 'Green', '#0479ff': 'Blue', '#2d3fc7': 'Blue', '#784D3E': 'Orange',
+    // The natural palette before the bright one, so a pin saved in it keeps its hue.
+    '#2a2118': 'Ink', '#a8321e': 'Red', '#a3541e': 'Orange', '#8f6a0c': 'Gold', '#4f7a24': 'Green',
+    '#21573a': 'Green', '#16706f': 'Blue', '#2b52a3': 'Blue', '#713f80': 'Purple', '#922a52': 'Pink',
+    '#6e4a2c': 'Orange', '#5c625a': 'Ink',
     // The bright palette before that.
-    '#b4441f': 'Red', '#e8590c': 'Orange', '#f59f00': 'Gold', '#94c11f': 'Lime', '#15803d': 'Green',
-    '#0f766e': 'Teal', '#0369a1': 'Sky', '#06b6d4': 'Teal', '#7e22ce': 'Purple', '#a21caf': 'Purple',
+    '#b4441f': 'Red', '#e8590c': 'Orange', '#f59f00': 'Gold', '#94c11f': 'Green', '#15803d': 'Green',
+    '#0f766e': 'Blue', '#0369a1': 'Blue', '#06b6d4': 'Blue', '#7e22ce': 'Purple', '#a21caf': 'Purple',
     '#9f1239': 'Pink', '#ec4899': 'Pink',
     // Every grey is Ink, white included, and the old open-file colors.
-    '#000000': 'Ink', '#808080': 'Ink', '#ffffff': 'Ink', '#1d4ed8': 'Blue', '#3f6212': 'Lime', '#b45309': 'Orange',
+    '#000000': 'Ink', '#808080': 'Ink', '#ffffff': 'Ink', '#1d4ed8': 'Blue', '#3f6212': 'Green', '#b45309': 'Orange',
+    // The four cut from twelve, each drawn as the color that replaced it.
+    '#4a9a00': 'Green', '#008f8c': 'Blue', '#3d5afe': 'Blue', '#9a5b2e': 'Orange',
   };
   for (const [hex, name] of Object.entries(expect)) {
     assert.equal(COLOR_NAMES[nearestColor(hex)], name, `${hex} should be ${name}`);
@@ -806,13 +808,13 @@ test('import: a colour lands on the nearest swatch', () => {
   const folder = store.create('Imported');
   store.addFeatures(folder.id, [
     // A palette color, written in capitals the way GaiaGPS writes its hex.
-    { ...waypoint('Exact'), properties: { kind: 'waypoint', name: 'Exact', color: '#9A5B2E' } },
+    { ...waypoint('Exact'), properties: { kind: 'waypoint', name: 'Exact', color: '#E05A00' } },
     // And something off it, which lands on the one a person would have picked.
     { ...waypoint('Near', -85), properties: { kind: 'waypoint', name: 'Near', color: '#1d4ed8' } },
     { ...waypoint('None', -86), properties: { kind: 'waypoint', name: 'None' } },
   ]);
   const colors = store.get(folder.id).items.map((item) => item.feature.properties.color);
-  assert.deepEqual(colors, ['#9a5b2e', '#3d5afe', null]);
+  assert.deepEqual(colors, ['#e05a00', '#1a7fe0', null]);
 });
 
 test('import: the folder has a say in the symbol, but only over silence', () => {

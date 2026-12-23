@@ -306,3 +306,62 @@ test('sync plan: signing in, the sync waits for the plan before deciding what tr
   assert.ok(asked.includes('folders'), 'a Premium account’s folders are read and synced');
   assert.doesNotMatch(account.message || '', /free account syncs/);
 });
+
+/*
+ * An edit made while a sync waits on the server survives it.
+ *
+ * The sync copied the folders, went back to the network for the shared ones,
+ * and then wrote its merge of that old copy over the store. A change made to a
+ * pin in place happened to survive, because the copy shared the pin's
+ * properties; one that replaced something - a pin deleted, a folder's clock
+ * moved - was written over, and a deleted pin came back.
+ */
+test('sync: a change made while the server is being asked is not written over', async () => {
+  const { FolderStore } = await import('../assets/js/lib/folders.js');
+  const map = new Map();
+  const storage = { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => { map.set(k, v); }, removeItem: (k) => { map.delete(k); } };
+  const store = new FolderStore({ storage, vault: null });
+  const folder = store.create('Business');
+  store.addFeatures(folder.id, [
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [-120.9, 39.1] }, properties: { kind: 'waypoint', name: 'Keep' } },
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [-120.8, 39.2] }, properties: { kind: 'waypoint', name: 'Delete' } },
+  ]);
+  const [keep, gone] = store.get(folder.id).items.map((item) => item.id);
+
+  let release;
+  let askedShared;
+  const sharedAsked = new Promise((resolve) => { askedShared = resolve; });
+  const held = new Promise((resolve) => { release = resolve; });
+  const client = {
+    rpc: () => Promise.resolve({ data: { tier: 'premium', source: 'granted' }, error: null }),
+    from: () => {
+      const query = {
+        select: () => query,
+        // This account's own rows: nothing on the server yet.
+        eq: () => Promise.resolve({ data: [], error: null }),
+        // Somebody else's: the read that is held open while the pins are edited.
+        neq: () => { askedShared(); return held.then(() => ({ data: [], error: null })); },
+        upsert: () => Promise.resolve({ error: null }),
+      };
+      return query;
+    },
+  };
+  const owner = { read: () => 'me', write: () => {} };
+  const account = new Account(store, { client: async () => client, configured: () => true, owner });
+  account.user = { id: 'me' };
+  account.billing = { live: true };
+  account.plan = { tier: 'premium', source: 'granted' };
+
+  const syncing = account.sync();
+  await sharedAsked;
+  store.styleItems(folder.id, { color: '#e0301e' }, [keep]);
+  store.removeItem(folder.id, gone);
+  const editedAt = store.get(folder.id).updatedAt;
+  release();
+  await syncing;
+
+  const after = store.get(folder.id);
+  assert.deepEqual(after.items.map((item) => item.id), [keep], 'the deleted pin stays deleted');
+  assert.equal(after.items[0].feature.properties.color, '#e0301e', 'and the color stays');
+  assert.equal(after.updatedAt, editedAt, 'and the folder keeps the time of its last change');
+});

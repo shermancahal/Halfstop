@@ -1274,27 +1274,26 @@ check('and clearing it brings the groups back',
 await shot(page.locator('.style-editor'), 'icon-picker');
 
 /*
- * The colors. Twelve natural ones plus "no color", each dark enough to carry
- * a white symbol, and every one named for a screen reader rather than read
- * out as a hex.
+ * The colors: the eight of the palette, in its order, each dark enough to
+ * carry a white symbol and named for a screen reader rather than read out as
+ * a hex. No "no color" swatch in front: a pin with none of its own is drawn in
+ * Ink, so Ink is the swatch chosen for it.
  */
 const swatches = await page.evaluate(() => {
   const row = document.querySelector('.style-editor .swatch-row');
   const nodes = [...(row?.querySelectorAll('.swatch') || [])];
   return {
     total: nodes.length,
-    inherit: nodes.filter((node) => node.classList.contains('is-inherit')).length,
     colors: nodes.map((node) => node.dataset.color).filter(Boolean),
+    chosen: nodes.filter((node) => node.classList.contains('is-chosen')).map((node) => node.dataset.color),
     named: nodes.filter((node) => node.dataset.color && !/^Color #/.test(node.getAttribute('aria-label') || '')).length,
   };
 });
-check('the color row offers twelve and a way to clear it', swatches.total, 13);
-check('one of which is "no color"', swatches.inherit, 1);
-check('the palette\'s colors are all there',
-  ['#24242e', '#e0301e', '#b98500', '#4a9a00', '#3d5afe', '#8e44ec', '#9a5b2e']
-    .every((hex) => swatches.colors.includes(hex)), true);
-check('and each is named, not read out as a hex', swatches.named, 12);
-check('and no colour is offered twice', new Set(swatches.colors).size, swatches.colors.length);
+check('the color row offers the eight colors', swatches.total, 8);
+check('in the palette\'s order, Ink first',
+  swatches.colors.join(' '), '#24242e #e0301e #e05a00 #b98500 #14995a #1a7fe0 #8e44ec #e0237a');
+check('and exactly one of them is chosen', swatches.chosen.length, 1);
+check('and each is named, not read out as a hex', swatches.named, 8);
 await shot(page.locator('.style-editor .swatch-row'), 'colour-row');
 
 await page.keyboard.press('Escape');
@@ -1813,42 +1812,114 @@ console.log('\nThe panel waits to be asked, and opens on Layers');
   check('leaving nothing lit', await fresh.locator('.rail-button[aria-pressed="true"]').count(), 0);
 
   /*
-   * The menu button still matters on a phone, where there is no rail.
-   * The toggle and the search bar are two controls, not one.
-   *
-   * They sit at the same height in the same surface with the same shadow, and
-   * were close enough to read as a single segmented control - reported as "the
-   * hamburger is part of the search". Measured while the panel is closed,
-   * which is the only state in which both are on screen: opening it hides the
-   * toggle, and an earlier draft of this check clicked it a second time and
-   * waited a minute for a button that was no longer there.
+   * A phone held upright has the same four buttons along the bottom, and the
+   * panel rises over the map from just above them, halfway.
    */
   await fresh.setViewportSize({ width: 390, height: 844 });
   await fresh.waitForTimeout(250);
-  check('on a phone the rail gives way to the menu button',
-    { rail: await fresh.locator('#rail').isVisible(), toggle: await fresh.locator('#panel-toggle').isVisible() },
-    { rail: false, toggle: true });
-  const spacing = await fresh.evaluate(() => {
-    const button = document.getElementById('panel-toggle').getBoundingClientRect();
-    const search = document.getElementById('map-search').getBoundingClientRect();
-    return { gap: Math.round(search.left - button.right), buttonRight: Math.round(button.right), searchLeft: Math.round(search.left), round: getComputedStyle(document.getElementById('panel-toggle')).borderRadius };
+  const bar = await fresh.evaluate(() => {
+    const rail = document.getElementById('rail').getBoundingClientRect();
+    return {
+      shown: rail.width > 0 && rail.height > 0,
+      atFoot: Math.round(window.innerHeight - rail.bottom),
+      across: rail.width >= window.innerWidth - 1,
+      buttons: [...document.querySelectorAll('.rail-button')].map((node) => node.dataset.tab),
+      toggle: getComputedStyle(document.getElementById('panel-toggle')).display,
+    };
   });
-  check('there is clear air between them', spacing.gap >= 12, true);
-  check('and the toggle is round, not another pill', /50%|19px/.test(spacing.round), true);
-  await fresh.locator('#panel-toggle').click();
-  await fresh.waitForTimeout(250);
-  check('where it opens the panel with its tabs', await fresh.locator('.panel-tabs').isVisible(), true);
-  await fresh.keyboard.press('Escape');
+  check('on a phone the four buttons run along the bottom',
+    { shown: bar.shown, atFoot: bar.atFoot, across: bar.across, buttons: bar.buttons },
+    { shown: true, atFoot: 0, across: true, buttons: ['layers', 'folders', 'waypoints', 'details'] });
+  check('so there is no menu button', bar.toggle, 'none');
+  await fresh.locator('.rail-button[data-tab="folders"]').click();
+  await fresh.waitForTimeout(350);
+  const sheet = await fresh.evaluate(() => {
+    const panel = document.getElementById('panel').getBoundingClientRect();
+    const rail = document.getElementById('rail').getBoundingClientRect();
+    const map = document.querySelector('.map-surface').getBoundingClientRect();
+    return {
+      sitsOnBar: Math.round(rail.top - panel.bottom),
+      wide: Math.round(panel.width) === Math.round(window.innerWidth),
+      share: Math.round((panel.height / map.height) * 100),
+      tabs: getComputedStyle(document.querySelector('.panel-tabs')).display,
+      search: getComputedStyle(document.getElementById('map-search')).display,
+    };
+  });
+  check('a button raises the panel as a sheet, resting on the bar',
+    { sitsOnBar: sheet.sitsOnBar, wide: sheet.wide }, { sitsOnBar: 0, wide: true });
+  check('halfway up, so the map shows above it', sheet.share >= 45 && sheet.share <= 55, true);
+  check('named for what it holds', (await fresh.locator('#panel-heading').innerText()).trim(), 'Folders');
+  check('with no tab strip repeating the bar', sheet.tabs, 'none');
+  check('and the search still on the map above it', sheet.search !== 'none', true);
+  // A drag on the handle takes it to the whole screen.
+  const grip = await fresh.locator('#sheet-grip').boundingBox();
+  await fresh.mouse.move(grip.x + grip.width / 2, grip.y + 8);
+  await fresh.mouse.down();
+  for (let step = 1; step <= 10; step += 1) await fresh.mouse.move(grip.x + grip.width / 2, grip.y + 8 - step * 32);
+  await fresh.mouse.up();
+  await fresh.waitForTimeout(350);
+  check('dragged up by its handle it takes the whole screen',
+    await fresh.evaluate(() => document.querySelector('.app').classList.contains('is-sheet-full')), true);
+  // And a tap on the handle brings it back down to halfway.
+  await fresh.locator('#sheet-grip').click();
+  await fresh.waitForTimeout(350);
+  check('a tap on the handle brings it back to halfway',
+    await fresh.evaluate(() => document.querySelector('.app').classList.contains('is-sheet-full')), false);
+  await fresh.locator('.rail-button[data-tab="waypoints"]').click();
+  await fresh.waitForTimeout(200);
+  check('another button moves the sheet to its tab',
+    { open: await fresh.locator('#panel').isVisible(), waypoints: await fresh.locator('#tab-waypoints').isVisible() },
+    { open: true, waypoints: true });
+  await fresh.locator('.rail-button[data-tab="waypoints"]').click();
+  await fresh.waitForTimeout(300);
+  check('and the lit one puts it away', await fresh.evaluate(() => document.getElementById('panel').hidden), true);
+
   /*
-   * And on a phone held sideways, which is wider than the panel's breakpoint
-   * but not wide enough for a rail as well: the two together left the map
-   * under half of an 844-wide screen.
+   * An iPad held upright: the rail, as on a desktop, with the panel lying
+   * over the map beside it rather than over the rail.
+   */
+  await fresh.setViewportSize({ width: 768, height: 1024 });
+  await fresh.waitForTimeout(250);
+  check('an iPad held upright has the rail',
+    { rail: await fresh.locator('.rail-button[data-tab="layers"]').isVisible(), toggle: await fresh.locator('#panel-toggle').isVisible() },
+    { rail: true, toggle: false });
+  await fresh.locator('.rail-button[data-tab="folders"]').click();
+  await fresh.waitForTimeout(300);
+  check('and its panel opens beside the rail, not over it', await fresh.evaluate(() => Math.round(
+    document.getElementById('panel').getBoundingClientRect().left
+    - document.getElementById('rail').getBoundingClientRect().right)) >= 0, true);
+  await fresh.locator('.rail-button[data-tab="folders"]').click();
+  await fresh.waitForTimeout(300);
+
+  /*
+   * A phone held sideways is wider than the panel's breakpoint, but has the
+   * height for neither a bar nor a rail beside an open panel: the two
+   * together left the map under half of an 844-wide screen. It keeps the
+   * menu button.
+   *
+   * The toggle and the search bar are two controls, not one. They sit at the
+   * same height in the same surface with the same shadow, and were close
+   * enough to read as a single segmented control - reported as "the
+   * hamburger is part of the search". Measured while the panel is closed,
+   * which is the only state in which both are on screen.
    */
   await fresh.setViewportSize({ width: 844, height: 390 });
   await fresh.waitForTimeout(250);
   check('a phone on its side keeps the menu button, not the rail',
     { rail: await fresh.locator('#rail').isVisible(), toggle: await fresh.locator('#panel-toggle').isVisible() },
     { rail: false, toggle: true });
+  const spacing = await fresh.evaluate(() => {
+    const button = document.getElementById('panel-toggle').getBoundingClientRect();
+    const search = document.getElementById('map-search').getBoundingClientRect();
+    return { gap: Math.round(search.left - button.right), round: getComputedStyle(document.getElementById('panel-toggle')).borderRadius };
+  });
+  check('there is clear air between it and the search', spacing.gap >= 12, true);
+  check('and the toggle is round, not another pill', /50%|19px/.test(spacing.round), true);
+  await fresh.locator('#panel-toggle').click();
+  await fresh.waitForTimeout(250);
+  check('where it opens the panel with its tabs', await fresh.locator('.panel-tabs').isVisible(), true);
+  await fresh.locator('#panel-close').click();
+  await fresh.waitForTimeout(250);
   await fresh.setViewportSize({ width: 1280, height: 900 });
   await fresh.waitForTimeout(250);
 
@@ -4445,9 +4516,32 @@ const underClose = await page.evaluate(() => {
   return name.right > close.left && name.left < close.right && name.bottom > close.top && name.top < close.bottom;
 });
 check('and its name box keeps clear of the close mark', underClose, false);
+
+// The symbol is chosen from pictures, not from a list of words: each drawn the
+// way the map draws it, beside its name, with a search.
+await page.locator('.popup-edit .symbol-pick').click();
+await page.waitForTimeout(200);
+check('the symbol list draws each symbol beside its name', await page.evaluate(() => {
+  const rows = [...document.querySelectorAll('.popup-edit .symbol-option')];
+  return rows.length > 20 && rows.every((row) => row.querySelector('.symbol-disc svg') && row.textContent.trim());
+}), true);
+check('and while it is open it is the card, not a tower above it',
+  await page.locator('.popup-edit-name').isVisible(), false);
+await page.locator('.popup-edit .symbol-search').fill('spring');
+await page.waitForTimeout(150);
+await page.locator('.popup-edit .symbol-option', { hasText: /^Spring$/ }).first().click();
+await page.waitForTimeout(150);
+check('and picking one shows it on the button', await page.locator('.popup-edit .symbol-pick-name').textContent(), 'Spring');
+check('with the rest of the card back', await page.locator('.popup-edit-name').isVisible(), true);
 await page.locator('.popup-edit-name').fill('Renamed on the map');
 await page.locator('.popup-edit button', { hasText: 'Save' }).click();
 await page.waitForTimeout(600);
+
+// Details is showing this pin, and is redrawn by the change rather than left
+// with the old name and color until something else redraws it - which read as
+// the save not having worked.
+check('and Details, showing the pin, takes the change at once',
+  await page.evaluate(() => /Renamed on the map/.test(document.querySelector('#details-body')?.textContent || '')), true);
 
 // Searched for rather than looked for in place: the list is sorted by name and
 // paged, so a rename moves the pin to a different page by definition.
@@ -4986,10 +5080,11 @@ const bulkControls = await page.locator('.table-bulk select').evaluateAll(
 check('offering symbol, colour and folder, each starting on a label rather than a value',
   bulkControls, ['Set symbol…', 'Set color…', 'Move to…']);
 
-// The color menu is words, because twelve identical circles is not a menu.
+// The color menu is words, because eight identical circles is not a menu.
 const colourWords = await page.locator('.table-bulk-color option').evaluateAll(
   (nodes) => nodes.map((node) => node.textContent));
-check('and the colors are named', colourWords.includes('Gold') && colourWords.includes('Brown'), true);
+check('and the colors are named', colourWords.includes('Gold') && colourWords.includes('Pink'), true);
+check('the eight of them, after the label', colourWords.length, 9);
 
 await shot(page.locator('#table-editor'), 'table-editor');
 await page.locator('.table-bulk button', { hasText: 'Clear' }).click();
@@ -7126,15 +7221,17 @@ await page.setViewportSize({ width: 402, height: 874 });
 await page.waitForTimeout(300);
 check('the header drops the title on a phone', await page.locator('.brand-text').isVisible(), false);
 
-// Open it only if it is not already. Below 820px the hamburger is hidden while
-// the panel is up — clicking it unconditionally waits on a control that is
-// deliberately not there, which is a timeout rather than a failure.
-if (await page.locator('#panel-toggle').isVisible()) await page.locator('#panel-toggle').click();
-await page.waitForTimeout(350);
-check('and the menu carries it instead', await page.locator('.panel-brand').isVisible(), true);
-check('spelled from the one source both copies read',
-  (await page.locator('#panel-brand-name').innerText()).trim(),
-  (await page.locator('#brand-name').innerText()).trim());
+/*
+ * A phone held upright has no menu for it to live in now - the panel is a
+ * sheet over the map, with no room for a line that only names the app - so
+ * the mark in the header carries the name as its label.
+ */
+check('and the mark in the header is named for it',
+  await page.locator('.site-header .brand').getAttribute('aria-label'),
+  (await page.locator('#brand-name').textContent()).trim());
+check('spelled from the one source every copy reads',
+  (await page.locator('#panel-brand-name').textContent()).trim(),
+  (await page.locator('#brand-name').textContent()).trim());
 
 /*
  * Asked of the app, not of the pixels.

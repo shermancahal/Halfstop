@@ -281,6 +281,8 @@ const state = {
   claimedTap: null,
   /** { folderId, itemId } for the pin the Details tab is describing. */
   selectedPin: null,
+  // What Details last drew a saved pin from (see shownPinSignature).
+  detailsDrawnFor: '',
   waypointQuery: '',
   /** Which page of the waypoint list is showing. Reset by search and filter. */
   waypointPage: 0,
@@ -751,6 +753,7 @@ async function main() {
     renderTableEditor();
     renderDropTarget();
     refreshFolderData();
+    refreshShownPin();
     if (state.folders.lastError) toast(state.folders.lastError, { tone: 'error', timeout: 10000 });
   });
   // A vault write finishes after the change that caused it, so a failure has
@@ -1325,6 +1328,10 @@ function applyBranding() {
     const node = document.getElementById(id);
     if (node) node.textContent = SITE.name;
   }
+  // A phone held upright shows neither copy: the header has the mark alone
+  // and the sheet has no room for a line that only names the app. The link
+  // still says what it is to anybody hearing the page rather than seeing it.
+  document.querySelector('.site-header .brand')?.setAttribute('aria-label', SITE.name);
   /*
    * The parent line goes away entirely when there is no parent to name.
    *
@@ -1520,11 +1527,32 @@ function adoptMap(choice) {
 
 /* ------------------------------------------------------------------ panel chrome */
 
+/*
+ * Android's back button puts away what is on top: the table, then the panel.
+ *
+ * With nothing open it does what it always did - back a page, or out of the
+ * app from the first one. Listening at all takes that default away, which is
+ * why both are done here. iOS has no back button and never sends the event.
+ */
+function wireBackButton() {
+  const shell = appShell();
+  const app = shell.platform === 'android' ? shell.plugin('App') : null;
+  if (!app?.addListener) return;
+  app.addListener('backButton', (event) => {
+    if (state.table.open) { closeTableEditor(); return; }
+    if (!dom.panel.hidden) { setPanelOpen(false); return; }
+    if (event?.canGoBack) window.history.back();
+    else app.exitApp?.();
+  });
+}
+
 function wirePanel() {
   for (const tab of dom.tabs) {
     tab.addEventListener('click', () => selectTab(tab.dataset.tab));
   }
   wireRail();
+  wireSheet();
+  wireBackButton();
   document.getElementById('panel-toggle')?.addEventListener('click', () => {
     setPanelOpen(dom.panel.hidden);
   });
@@ -1871,6 +1899,16 @@ function goToPlace(place) {
 
 const isNarrow = () => window.matchMedia('(max-width: 820px)').matches;
 
+/*
+ * A phone held upright: the four tabs along the bottom and the panel rising
+ * over the map as a sheet. The same query as the stylesheet's; the two have
+ * to agree, or the script drags a sheet the page is drawing as a column.
+ */
+const SHEET_QUERY = '(max-width: 767px) and (min-height: 480px)';
+const sheetLayout = () => window.matchMedia(SHEET_QUERY).matches;
+/** How much of the map an open sheet covers, before it is dragged. */
+const SHEET_SHARE = 0.5;
+
 /**
  * Open or close the side panel.
  *
@@ -1878,11 +1916,117 @@ const isNarrow = () => window.matchMedia('(max-width: 820px)').matches;
  * are hidden whenever it is open rather than left floating on top of it.
  */
 function setPanelOpen(open) {
+  // A sheet opens halfway, and is put away from wherever it had been dragged.
+  if (!open || dom.panel.hidden) setSheetFull(false);
   dom.panel.hidden = !open;
   dom.app.classList.toggle('is-panel-open', open);
   document.getElementById('panel-toggle')?.setAttribute('aria-expanded', String(open));
   syncRail();
   drawStaleTabs();
+  syncSheetPadding();
+}
+
+function setSheetFull(full) {
+  dom.app?.classList.toggle('is-sheet-full', Boolean(full));
+  if (dom.panel) dom.panel.style.height = '';
+}
+
+/*
+ * The map's middle is the middle of what the sheet leaves showing.
+ *
+ * With the sheet halfway up, a pin flown to the middle of the map landed on
+ * the sheet's top edge, and one framed with its neighbors was half under it.
+ * Padding the map by the sheet's height moves the middle up into the part
+ * that can be seen - and MapLibre adds that padding to every fit as well.
+ *
+ * The map is not moved to do it. The point now at the new middle is made the
+ * center as the padding changes, so nothing on screen shifts; only where the
+ * next flight ends does. A full-height sheet keeps the halfway padding, since
+ * there is no map showing to center anything in.
+ */
+let sheetPaddingHooked = false;
+function syncSheetPadding() {
+  const map = state.map;
+  if (!map?.getPadding || !map.getContainer) return;
+  if (!sheetPaddingHooked) {
+    sheetPaddingHooked = true;
+    map.on('resize', syncSheetPadding);
+  }
+  const box = map.getContainer();
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  if (!width || !height) return;
+  const bottom = sheetLayout() && !dom.panel.hidden ? Math.round(height * SHEET_SHARE) : 0;
+  const now = map.getPadding() || {};
+  if ((now.bottom || 0) === bottom && !now.top && !now.left && !now.right) return;
+  const center = map.unproject([width / 2, (height - bottom) / 2]);
+  map.jumpTo({ center, padding: { top: 0, right: 0, bottom, left: 0 } });
+}
+
+/*
+ * The sheet's handle: the grip at its top and the name under it.
+ *
+ * Dragged, the sheet follows the finger and settles on the nearest of three
+ * places when it is let go: put away, halfway, or the whole screen. Tapped,
+ * the grip goes between halfway and the whole screen. The pointer is
+ * captured, so a drag that strays off the handle still moves the sheet.
+ */
+function wireSheet() {
+  const grip = document.getElementById('sheet-grip');
+  const handles = [grip, document.getElementById('panel-heading')].filter(Boolean);
+  const room = () => {
+    const body = dom.panel.parentElement;
+    const bar = document.getElementById('rail');
+    return Math.max(1, (body?.clientHeight || 0) - (bar?.offsetHeight || 0));
+  };
+  let drag = null;
+  let dragged = false;
+  const start = (event) => {
+    if (!sheetLayout() || dom.panel.hidden || (event.button ?? 0) !== 0) return;
+    drag = { id: event.pointerId, y: event.clientY, height: dom.panel.getBoundingClientRect().height, moved: false };
+    dragged = false;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const move = (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      dom.panel.classList.add('is-dragging');
+    }
+    dom.panel.style.height = `${Math.max(0, Math.min(room(), drag.height - dy))}px`;
+    event.preventDefault();
+  };
+  const end = (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { moved } = drag;
+    drag = null;
+    if (!moved) return;
+    dragged = true;
+    const share = dom.panel.getBoundingClientRect().height / room();
+    dom.panel.classList.remove('is-dragging');
+    if (share < 0.3) setPanelOpen(false);
+    else setSheetFull(share > 0.72);
+  };
+  for (const handle of handles) {
+    handle.addEventListener('pointerdown', start);
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+  // A drag ends in a click on the grip as well; that one is not a tap.
+  grip?.addEventListener('click', () => {
+    if (dragged) { dragged = false; return; }
+    if (!sheetLayout() || dom.panel.hidden) return;
+    setSheetFull(!dom.app.classList.contains('is-sheet-full'));
+  });
+  // Turned on its side, or a window resized past the phone layout: the sheet
+  // starts again from halfway and the map's middle is worked out afresh.
+  window.matchMedia(SHEET_QUERY).addEventListener?.('change', () => {
+    setSheetFull(false);
+    syncSheetPadding();
+  });
 }
 
 function selectTab(name) {
@@ -9414,7 +9558,11 @@ function selectPin(folderId, itemId, { open = true } = {}) {
   // on the same spot.
   if (state.selectedPin) { state.scratchPoint = null; setProbeMark(null); }
   renderDetailsTab();
-  if (open) openTab('details');
+  if (!open) return;
+  // Picked from a list on a phone, the map is flying to it: the sheet comes
+  // down to halfway so the flight ends somewhere that can be seen.
+  if (sheetLayout()) setSheetFull(false);
+  openTab('details');
 }
 
 function showFeaturePopup(feature, lngLat, { edit = false, identity = null } = {}) {
@@ -9551,7 +9699,8 @@ function openPopupEditor(host, props, popup) {
   let icon = resolvePinIconId(live.icon || DEFAULT_PIN_ICON);
   // The palette color the pin is drawn in, which saving writes back: how a
   // color from before the palette changed becomes one of its colors.
-  let colour = shownColor(live.color || folder.color, PIN_INK);
+  // A pin with none of its own is drawn in Ink, so Ink is the one chosen.
+  let colour = pinColorFor(live);
 
   // Matched as a color rather than as a string, so capitals count.
   const popupColors = [...FOLDER_COLORS];
@@ -9560,27 +9709,31 @@ function openPopupEditor(host, props, popup) {
       class: `popup-swatch${readColor(value) === readColor(colour) ? ' is-on' : ''}`,
       type: 'button', style: `background:${value}`,
       'aria-label': COLOR_NAMES[value] || `Color ${value}`, title: COLOR_NAMES[value] || value,
+      'aria-pressed': String(readColor(value) === readColor(colour)),
       onclick: () => {
         colour = value;
-        for (const node of swatches.children) node.classList.toggle('is-on', node === button);
+        for (const node of swatches.children) {
+          node.classList.toggle('is-on', node === button);
+          node.setAttribute('aria-pressed', String(node === button));
+        }
+        symbol.repaint();
       },
     });
     return button;
   }));
 
-  // Grouped, because a flat list of every symbol is unreadable and the groups
-  // are how anyone looks for one — "somewhere under Water".
-  const iconPicker = el('select', { class: 'popup-edit-icon', 'aria-label': 'Symbol' },
-    [...pinIconGroups()].map(([group, choices]) => el('optgroup', { label: group },
-      choices.map((choice) => el('option', {
-        value: choice.id, text: choice.name, selected: choice.id === icon,
-      })))));
-  iconPicker.addEventListener('change', () => { icon = iconPicker.value; });
+  // While the list is open it is the card: the name, note and colors step
+  // aside, or the card grows upward past the top of the screen.
+  const symbol = symbolPicker(icon, {
+    color: () => colour,
+    onPick: (id) => { icon = id; },
+    onToggle: (open) => form.classList.toggle('is-choosing-symbol', open),
+  });
 
   const form = el('div', { class: 'popup-edit' }, [
     name,
     description,
-    el('div', { class: 'popup-edit-row' }, [iconPicker]),
+    el('div', { class: 'popup-edit-row' }, [symbol.node]),
     swatches,
     el('div', { class: 'popup-actions' }, [
       el('button', {
@@ -9590,7 +9743,7 @@ function openPopupEditor(host, props, popup) {
             name: name.value,
             description: description.value,
           });
-          state.folders.styleItems(props.folderId, { color: colour, icon }, [props.itemId]);
+          state.folders.styleItems(props.folderId, { color: storedPinColor(colour), icon }, [props.itemId]);
           popup.remove();
           toast('Pin updated.', { tone: 'ok' });
         },
@@ -10422,6 +10575,7 @@ function renderDetailsTab() {
 
 function drawDetailsTab() {
   dom.details.replaceChildren();
+  state.detailsDrawnFor = shownPinSignature();
 
   const pin = selectedPinRecord();
   if (pin) { state.scratchPoint = null; renderPinDetails(pin.folder, pin.item); return; }
@@ -10450,6 +10604,40 @@ function drawDetailsTab() {
 function railMarked(name, button) {
   button.dataset.rail = name;
   return button;
+}
+
+/*
+ * What the Details panel last drew a saved pin from.
+ *
+ * Details is drawn once and left alone, so a pin changed from anywhere else -
+ * renamed or recolored in the map's editor, restyled from the table - kept its
+ * old name and color here, and the change looked as though it had not saved
+ * until something happened to redraw the panel. Folder changes compare this
+ * and redraw when the pin on show is different now.
+ */
+function shownPinSignature() {
+  const pin = selectedPinRecord();
+  if (!pin) return '';
+  const props = pin.item.feature.properties || {};
+  return JSON.stringify([
+    pin.folder.id, pin.folder.name, pin.item.id, props.name, props.description, props.color, props.icon,
+    props.link, props.linkLabel, (props.photos || []).length, (props.log || []).length,
+    pin.item.feature.geometry?.coordinates,
+  ]);
+}
+
+/** Redraw Details if the pin it shows has changed, keeping its scroll and never mid-typing. */
+function refreshShownPin() {
+  if (!state.selectedPin) return;
+  if (shownPinSignature() === state.detailsDrawnFor) return;
+  // Somebody writing in the panel is not interrupted; the next change redraws it.
+  if (dom.details.contains(document.activeElement) && document.activeElement !== document.body
+    && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  let scroller = dom.details.parentElement;
+  while (scroller && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement;
+  const top = scroller?.scrollTop || 0;
+  renderDetailsTab();
+  if (scroller) scroller.scrollTop = top;
 }
 
 function selectedPinRecord() {
@@ -11812,6 +12000,122 @@ function directionsRow(position) {
       html: `${directionsMark(one.id)}<span>${escapeHTML(one.short || one.label)}</span>`,
     }))),
   ]);
+}
+
+/**
+ * A symbol chooser that shows the symbols.
+ *
+ * It was a select, and a select can only list words: "Fire lookout tower" and
+ * "Ranger / info" had to be read and imagined. This draws each one the way the
+ * map will - white on a disc of the pin's color - beside its name, grouped as
+ * the select was, with a search for the word a person would type.
+ *
+ * In the page's flow rather than floating, so it scrolls inside the card it
+ * belongs to on a phone instead of escaping it.
+ *
+ * @param {string} value          the symbol chosen to begin with
+ * @param {object} options
+ * @param {() => string} options.color  the color to draw the discs in, now
+ * @param {(id: string) => void} options.onPick
+ * @param {(open: boolean) => void} [options.onToggle]  told when the list opens and closes
+ */
+function symbolPicker(value, { color, onPick, onToggle = () => {} }) {
+  let chosen = resolvePinIconId(value || DEFAULT_PIN_ICON);
+  const disc = (id) => el('span', {
+    class: 'symbol-disc', style: `--pin:${color()}`, html: pinIconSVG(id, { size: 15 }), 'aria-hidden': 'true',
+  });
+  const name = el('span', { class: 'symbol-pick-name' });
+  const face = el('span', { class: 'symbol-pick-face' });
+  const listId = `symbols-${Math.random().toString(36).slice(2, 8)}`;
+  const toggle = el('button', {
+    class: 'symbol-pick', type: 'button', 'aria-expanded': 'false', 'aria-controls': listId,
+    'aria-label': 'Symbol',
+    onclick: () => (list.hidden ? open() : close()),
+  }, [face, name, el('span', { class: 'symbol-pick-chevron', html: icons.chevronDown })]);
+
+  const search = el('input', {
+    class: 'symbol-search', type: 'search', 'aria-label': 'Search symbols',
+    placeholder: 'Search: water, camp, rail…',
+    oninput: () => { paintList(); rows.scrollTop = 0; },
+  });
+  const rows = el('div', { class: 'symbol-rows' });
+  const list = el('div', {
+    class: 'symbol-list', id: listId, hidden: true,
+    onkeydown: (event) => {
+      if (event.key !== 'Escape') return;
+      // Closes this list, not the card it is in.
+      event.stopPropagation();
+      close();
+      toggle.focus();
+    },
+  }, [search, rows]);
+
+  const option = (icon) => el('button', {
+    class: `symbol-option${icon.id === chosen ? ' is-chosen' : ''}`, type: 'button',
+    'aria-pressed': String(icon.id === chosen), dataset: { icon: icon.id },
+    onclick: () => {
+      chosen = icon.id;
+      onPick(icon.id);
+      paintFace();
+      close();
+      toggle.focus();
+    },
+  }, [disc(icon.id), el('span', { text: icon.name })]);
+
+  function paintList() {
+    const query = search.value.trim();
+    rows.replaceChildren();
+    if (query) {
+      const found = searchPinIcons(query);
+      if (!found.length) rows.append(el('p', { class: 'symbol-none', text: 'Nothing matches that.' }));
+      rows.append(...found.map(option));
+      return;
+    }
+    for (const [group, choices] of pinIconGroups()) {
+      rows.append(el('div', { class: 'symbol-group', text: group }), ...choices.map(option));
+    }
+  }
+  function paintFace() {
+    face.replaceChildren(disc(chosen));
+    name.textContent = getPinIcon(chosen).name;
+  }
+  function open() {
+    paintList();
+    list.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    onToggle(true);
+    // The chosen one in view, so a list of ninety opens where you already are.
+    rows.querySelector('.is-chosen')?.scrollIntoView({ block: 'center' });
+    search.focus({ preventScroll: true });
+  }
+  function close() {
+    list.hidden = true;
+    search.value = '';
+    toggle.setAttribute('aria-expanded', 'false');
+    onToggle(false);
+  }
+
+  paintFace();
+  return {
+    node: el('div', { class: 'symbol-picker' }, [toggle, list]),
+    /** Redraw in the current color, after a swatch is picked. */
+    repaint() {
+      paintFace();
+      if (!list.hidden) paintList();
+    },
+  };
+}
+
+/**
+ * What a chosen swatch saves on a pin: its color, or nothing for Ink.
+ *
+ * Ink is what a pin with no color of its own is drawn in, so choosing it
+ * clears the pin's color rather than writing Ink down - the same pin either
+ * way, and one fewer color for a sync to carry.
+ */
+function storedPinColor(color) {
+  if (color == null) return null;
+  return readColor(color) === readColor(PIN_INK) ? null : color;
 }
 
 /** The mark on a directions button: the app's own, or the route for one without. */
@@ -13894,17 +14198,21 @@ function symbolSelect(value, { lead = '', className = 'table-symbol' } = {}) {
   ].filter(Boolean));
 }
 
-/** A select of the palette by name, plus "no colour". */
+/**
+ * A select of the palette by name.
+ *
+ * No "No color" of its own: a pin without one is drawn in Ink, so Ink is what
+ * it shows, and choosing Ink clears the color, as it does in the pin editors.
+ */
 function colorSelect(value, { lead = '', className = 'table-color' } = {}) {
   // A color off the palette shows as the palette color it is drawn in.
-  const shown = value ? shownColor(value) : null;
+  const shown = lead ? null : pinColorFor({ color: value });
   return el('select', { class: className, 'aria-label': 'Color' }, [
     lead ? el('option', { value: '__none__', text: lead }) : null,
-    el('option', { value: '', text: 'No color', selected: !lead && !value }),
     ...FOLDER_COLORS.map((hex) => el('option', {
       value: hex,
       text: COLOR_NAMES[hex] || hex,
-      selected: hex === shown,
+      selected: Boolean(shown) && readColor(hex) === readColor(shown),
     })),
   ].filter(Boolean));
 }
@@ -14076,7 +14384,7 @@ function renderTableEditor() {
     const colour = colorSelect('', { lead: 'Set color…', className: 'table-bulk-color' });
     colour.addEventListener('change', () => {
       if (colour.value === '__none__') return;
-      const n = state.folders.styleMany(entries(), { color: colour.value || null });
+      const n = state.folders.styleMany(entries(), { color: storedPinColor(colour.value || null) });
       colour.value = '__none__';
       toast(`${n} pin${n === 1 ? '' : 's'} took that color.`, { tone: n ? 'ok' : 'info' });
     });
@@ -14135,7 +14443,7 @@ function renderTableEditor() {
 
     const colour = colorSelect(props.color || '');
     colour.addEventListener('change', () => {
-      state.folders.styleItems(row.folder.id, { color: colour.value || null }, [row.item.id]);
+      state.folders.styleItems(row.folder.id, { color: storedPinColor(colour.value || null) }, [row.item.id]);
     });
 
     const where = folderSelect(row.folder.id);
@@ -14529,8 +14837,9 @@ function openStyleEditor(folder, itemIds, anchor) {
     return;
   }
 
-  // As drawn: a color from before the palette changed is chosen as its palette color.
-  let chosenColor = single ? shownColor(target?.feature.properties.color) : null;
+  // As drawn: a color from before the palette changed is chosen as its palette
+  // color, and a pin with none of its own as Ink, which is what it is drawn in.
+  let chosenColor = single ? pinColorFor(target?.feature.properties) : null;
   let chosenIcon = single && target?.feature.properties.icon ? resolvePinIconId(target.feature.properties.icon) : null;
   // Only fields the user actually touches are applied. Without this, opening
   // the bulk editor to change an icon would also wipe every pin's colour back
@@ -14604,17 +14913,16 @@ function openStyleEditor(folder, itemIds, anchor) {
       node.classList.toggle('is-chosen', value ? readColor(value) === chosen : chosen === null);
     });
   };
-  colorRow.append(el('button', {
-    class: 'swatch is-inherit', type: 'button', dataset: { color: '' },
-    title: 'Clear the color - the pin goes back to charcoal',
-    'aria-label': 'No color',
-    style: `--swatch:${shownColor(folder.color, PIN_INK)}`,
-    onclick: () => { chosenColor = null; colorTouched = true; paintSwatches(); },
-  }));
   /*
-   * The palette alone. A pin wearing a color from outside it - one saved
-   * before the palette changed, or brought in from another app - is drawn in
-   * the palette color nearest its own, so that is the swatch already chosen.
+   * The palette alone, in the same order as the map's pin editor.
+   *
+   * There used to be a "no color" swatch in front, painted in the folder's
+   * color - but a pin with no color of its own is drawn in Ink, not in its
+   * folder's color, so it showed a color the pin did not have and pushed every
+   * other swatch one along. Ink is that swatch now: choosing it clears the
+   * pin's own color. A pin wearing a color from outside the palette - one
+   * saved before it changed, or brought in from another app - is drawn in the
+   * palette color nearest its own, so that is the swatch already chosen.
    */
   for (const color of FOLDER_COLORS) {
     colorRow.append(el('button', {
@@ -14688,7 +14996,7 @@ function openStyleEditor(folder, itemIds, anchor) {
       html: `${icons.check}<span>Apply</span>`,
       onclick: () => {
         const patch = {};
-        if (colorTouched || single) patch.color = chosenColor;
+        if (colorTouched || single) patch.color = storedPinColor(chosenColor);
         if (iconTouched || single) patch.icon = chosenIcon;
         if (!Object.keys(patch).length) {
           state.openEditor = null;
