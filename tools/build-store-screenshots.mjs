@@ -250,6 +250,13 @@ async function settle(page, scene) {
   // quiet, but not forever - a server that keeps a request open would hold
   // this to its timeout on every scene.
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+  // And until the map has drawn what arrived: drawn in software, the tiles
+  // land well after the network goes quiet, and a picture taken then has
+  // blank squares in it.
+  await page.waitForFunction(() => {
+    const map = globalThis.abmapMap;
+    return !map?.loaded || (map.loaded() && map.areTilesLoaded());
+  }, null, { timeout: 30000, polling: 250 }).catch(() => {});
   // Fades, label placement, the last raster tiles decoding.
   await page.waitForTimeout(2500);
 }
