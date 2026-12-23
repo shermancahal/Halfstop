@@ -271,10 +271,17 @@ async function take(page, site, scene, folder) {
     await page.waitForTimeout(400);
   }
   if (scene.open) {
-    // The panel starts closed at every width, but ask rather than assume:
-    // the toggle closes an open one.
-    if (await page.locator('#panel').isHidden()) await page.locator('#panel-toggle').click();
-    await page.locator(`.panel-tab[data-tab="${scene.open}"]`).click();
+    // The four tab buttons: down the left on a tablet, along the bottom on a
+    // phone. Pressing a lit one closes the panel, so only an unlit one is
+    // pressed. A page without them (an older site, a phone held sideways)
+    // has the menu button and the tabs inside the panel instead.
+    const tab = page.locator(`.rail-button[data-tab="${scene.open}"]`);
+    if (await tab.isVisible()) {
+      if (await tab.getAttribute('aria-pressed') !== 'true') await tab.click();
+    } else {
+      if (await page.locator('#panel').isHidden()) await page.locator('#panel-toggle').click();
+      await page.locator(`.panel-tab[data-tab="${scene.open}"]`).click();
+    }
     await page.waitForTimeout(800);
   }
   for (const title of scene.expand || []) {

@@ -46,15 +46,20 @@ THE MAP
 
 SCOUT AND PIN
 • Drop a waypoint wherever you find something worth shooting, and sort them into folders, and folders inside folders, by trip, by season or by the light they need
+• 71 pin symbols, from overlooks and waterfalls to tent sites and fuel, each one white on a color that stands out on any map
+• Move a saved pin by dragging it
+• Where pins crowd together they become one marker with a count, and split apart as you zoom in
 • Sort your waypoints by name, date added, distance or folder
+• Directions to any pin in Apple Maps, Google Maps or Waze
 • Search for a place by name, from OpenStreetMap
-• Open GPX, KML, KMZ and GeoJSON files, including starred places and saved lists exported from Google Maps
+• Open GPX, KML, KMZ and GeoJSON files, including starred places and saved lists exported from Google Maps, and waypoints from GaiaGPS
 • Export any folder as GPX or GeoJSON, free, with or without an account
 • Send a folder as a link that opens on any phone or computer
 • Sync up to 100 folders and 100 waypoints between your devices, free
 
 SUN, MOON AND SKY
 • Sunrise, sunset, golden hour, blue hour, moonrise and moonset for any pin
+• Lines on the map from a pin to the sun, the moon and the Milky Way at any time today or tonight, so you can see whether a ridge is in the way
 • Eclipse paths across the map
 • The chance of aurora at a pin and the current Kp index, from NOAA
 • Milky Way outlook, sky brightness on the Bortle scale, and light pollution seen from space
@@ -75,6 +80,19 @@ $4.99 a month or $49 a year in the US, through Google Play. There is a free mont
 No ads, no analytics, no tracking.
 
 Maps are for planning. Carry a paper map where it matters, and use your own judgment in front of the actual ground.
+```
+
+**Release notes** (Release → Production → Create new release; 500 at most -
+this one is 455). The same text as the App Store's What's New, word for word:
+
+```
+• On a phone, Layers, Folders, Waypoints and Details are tabs along the bottom, and the panel slides up halfway so the map stays in view
+• Move a saved pin: tap it, press Move and drag it
+• 71 pin symbols in nine groups, white on eight bright colors
+• Crowded pins merge into one marker with a count
+• Layers opens on what is on the map
+• One Import page for your files
+• Fixed: photos on pins from GaiaGPS, and the map slowing down the longer it was open
 ```
 
 **Graphics**

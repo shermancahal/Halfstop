@@ -149,7 +149,7 @@ shows in search results.
 Changeable at any time without a new build.
 
 ```
-New in 1.0: color scales along the bottom of the map, pin cards that stay open until you close them, and waypoints you can sort by name, date or distance.
+New in 1.1: tabs along the bottom on phones, saved pins you can move by dragging, and 71 pin symbols, white on eight bright colors.
 ```
 
 ### Description (4000)
@@ -173,15 +173,20 @@ THE MAP
 
 SCOUT AND PIN
 • Drop a waypoint wherever you find something worth shooting, and sort them into folders, and folders inside folders, by trip, by season or by the light they need
+• 71 pin symbols, from overlooks and waterfalls to tent sites and fuel, each one white on a color that stands out on any map
+• Move a saved pin by dragging it
+• Where pins crowd together they become one marker with a count, and split apart as you zoom in
 • Sort your waypoints by name, date added, distance or folder
+• Directions to any pin in Apple Maps, Google Maps or Waze
 • Search for a place by name, from OpenStreetMap
-• Open GPX, KML, KMZ and GeoJSON files, including starred places and saved lists exported from Google Maps
+• Open GPX, KML, KMZ and GeoJSON files, including starred places and saved lists exported from Google Maps, and waypoints from GaiaGPS
 • Export any folder as GPX or GeoJSON, free, with or without an account
 • Send a folder as a link that opens on any phone or computer
 • Sync up to 100 folders and 100 waypoints between your devices, free
 
 SUN, MOON AND SKY
 • Sunrise, sunset, golden hour, blue hour, moonrise and moonset for any pin
+• Lines on the map from a pin to the sun, the moon and the Milky Way at any time today or tonight, so you can see whether a ridge is in the way
 • Eclipse paths across the map
 • The chance of aurora at a pin and the current Kp index, from NOAA
 • Milky Way outlook, sky brightness on the Bortle scale, and light pollution seen from space
@@ -207,6 +212,23 @@ Terms of use: https://app.halfstop.app/terms.html
 Privacy policy: https://app.halfstop.app/privacy.html
 ```
 
+### What's New in This Version (4000)
+
+The same text as Google Play's release notes, word for word, so the two
+stores say the same thing about each version. Play's limit is 500 characters,
+so this is written to fit that; this one is 455. Everything else that changed
+is in the FAQ's What's new.
+
+```
+• On a phone, Layers, Folders, Waypoints and Details are tabs along the bottom, and the panel slides up halfway so the map stays in view
+• Move a saved pin: tap it, press Move and drag it
+• 71 pin symbols in nine groups, white on eight bright colors
+• Crowded pins merge into one marker with a count
+• Layers opens on what is on the map
+• One Import page for your files
+• Fixed: photos on pins from GaiaGPS, and the map slowing down the longer it was open
+```
+
 ### Keywords (100)
 
 Comma-separated with no spaces after the commas, since spaces count. Words
@@ -228,7 +250,7 @@ photography,golden hour,sunrise,sunset,moon,milky way,aurora,topo,gpx,scout,blm,
 
 | Field | Value |
 | --- | --- |
-| Version | The one the build printed, such as `1.0.621`. It has to match the build exactly. |
+| Version | The one the build printed: `1.1.` followed by the build number. It has to match the build exactly. |
 | Copyright | `2026 Halfstop, LLC` |
 
 ### App Review Information
@@ -259,8 +281,9 @@ To delete an account: gear, then Account, then "Read what it removes and close t
 
 ## After it is live
 
-- **What's New** (4000) for each update: the newest entry from the FAQ's
-  What's new, cut to its first lines.
+- **What's New** for each update: write it once, under 500 characters, and
+  paste the same text into both stores (the section above, and Release notes
+  in [play-listing.md](play-listing.md)). The promotional text changes with it.
 - **The privacy policy** names Stripe and Google Play as who takes payment.
   It gains Apple the day the App Store purchase ships, in the same change.
 - **Universal links**, so links to app.halfstop.app open the app, need the
