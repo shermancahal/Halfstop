@@ -29,6 +29,9 @@ import { shownColor } from './palette.js';
  * @property {string} id     stable key, stored on saved pins
  * @property {string} name   label in the picker
  * @property {string} group  picker section
+ * @property {string[]} [also] other picker sections that list it too, for a
+ *           symbol that belongs in more than one (a road is transportation and
+ *           a way of getting there)
  * @property {(string|[string, string])[]} d    stroked SVG paths on a 24x24 viewBox,
  *           each either the path or the path and the colour to draw it in
  * @property {(string|[string, string])[]} [f]  filled paths, drawn after the stroked ones
@@ -50,6 +53,11 @@ import { shownColor } from './palette.js';
  *
  * Their groups come from the library build, so a search that turns up both
  * kinds lists them under headings that mean the same thing.
+ *
+ * Since 1.1 every sign but one has been folded into a drawn symbol (see the
+ * table below): Motor bike trail, which no drawn symbol covers. A sign added
+ * to the library later is offered without code changes - which is a
+ * decision to make, since the picker is meant to stay short.
  */
 /**
  * Icons that were retired, and what they became.
@@ -178,6 +186,64 @@ const RETIRED_ICONS = {
   'nps-sledding': 'ski',
   'nps-ice-skating': 'ski',
   'nps-towing': 'mechanic',
+
+  /*
+   * Merged for 1.1, when the picker was cut from ninety-seven symbols to
+   * seventy-two. Each went to the symbol a person would reach for instead: a
+   * mine is industrial heritage, a cannon military heritage, a hospital
+   * first aid, a tunnel or a junction a road, and Wi-Fi and a telephone
+   * both answer "can I get a signal here". Houses, schools, bus stops and
+   * the park signs for buildings and pastimes no symbol covers became plain
+   * pins: their names already say what they are.
+   */
+  mine: 'industry',
+  cannon: 'military',
+  canal: 'dam',
+  abandoned: 'ruins',
+  house: 'pin',
+  school: 'pin',
+  playground: 'picnic',
+  tunnel: 'road',
+  junction: 'road',
+  bus: 'pin',
+  air: 'mechanic',
+  phone: 'signal',
+  wifi: 'signal',
+  hospital: 'firstaid',
+  'nps-whale-viewing': 'wildlife',
+  'nps-tidepooling': 'beach',
+  'nps-stagecoach-rides': 'historic',
+  'nps-amphitheater': 'pin',
+  'nps-library': 'pin',
+  'nps-post-office': 'pin',
+  'nps-theater': 'pin',
+  'nps-golfing': 'pin',
+  'nps-hunting': 'wildlife',
+  'nps-rock-collecting': 'pin',
+  'nps-snowmobile-trail': 'ski',
+  'nps-sign': 'ranger',
+};
+
+/*
+ * The library files its signs under the headings the drawn set had before
+ * 1.1; these are the headings they became, so a sign sits with the drawn
+ * symbols it belongs beside.
+ */
+const SIGN_GROUPS = {
+  Camp: 'Camp & stay', Terrain: 'Scenery & nature', Recreation: 'Activities', Access: 'Getting there',
+  Interest: 'History & buildings', Hazard: 'Getting there', Places: 'History & buildings', Ways: 'Transportation',
+};
+
+/*
+ * Import names and search words for the signs that stay, which the library
+ * does not carry. Without them "Motorcycle" in a GPX file finds the bicycle
+ * by its "bike".
+ */
+const SIGN_WORDS = {
+  'motor-bike-trail': {
+    tags: ['motorcycle', 'motorbike', 'dirt bike', 'ohv', 'off road', 'trail'],
+    sym: ['Motor Bike Trail', 'Motor Bike', 'Motorbike', 'Motorcycle', 'Motorcycle Trail', 'Dirt Bike'],
+  },
 };
 
 const PARK_SIGNS = NPS_ICONS.filter((icon) => !RETIRED_ICONS[`nps-${icon.symbol}`]).map((icon) => ({
@@ -186,7 +252,8 @@ const PARK_SIGNS = NPS_ICONS.filter((icon) => !RETIRED_ICONS[`nps-${icon.symbol}
   // Filed under the same headings as the drawn set rather than in one flat
   // list of a hundred and seven, so somebody looking for golf does not scan
   // past a fish ladder to reach it.
-  group: icon.group,
+  group: SIGN_GROUPS[icon.group] || icon.group,
+  ...SIGN_WORDS[icon.symbol],
   sign: true,
   grid: 22,
   f: icon.f,
@@ -234,267 +301,344 @@ export const GLYPH = {
 
 /** @type {PinIcon[]} */
 export const PIN_ICONS = [
-  /* ---------------------------------------------------------------- camp */
+  /* ----------------------------------------------------------------- basic */
   {
-    id: 'tent', name: 'Tent site', group: 'Camp',
-    f: [['M12 2.4 2 20.6h20ZM12 10.2c-1.1 0-3.7 6.6-3.7 8.2h7.4c0-1.6-2.6-8.2-3.7-8.2ZM1 21.2h22v1.6H1Z', GLYPH.leaf]],
-    tags: ['camp', 'campground', 'campsite', 'recreation'],
-    sym: ['Campground', 'Camp', 'Tent', 'Campsite'],
+    id: 'flag', name: 'Flag', group: 'Basic',
+    d: ['M5 21V4', 'M5 5h12l-2.5 4L17 13H5'],
+    tags: ['marker', 'generic', 'other', 'misc'],
+    sym: ['Flag', 'Flag, Blue', 'Flag, Green', 'Flag, Red'],
   },
   {
-    id: 'camper', name: 'Camper / RV', group: 'Camp',
-    f: [['M1.6 6.4h13.2l5 4.8v5.2h-1.5a3.4 3.4 0 0 0-6.8 0H9.9a3.4 3.4 0 0 0-6.8 0H1.6ZM3.6 8.4h5.2v3.6H3.6ZM15 9.2h2.4l1.8 2h-4.2Z', GLYPH.wood], ['M6.5 14a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm0 2.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2ZM16.5 14a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm0 2.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Z', GLYPH.ink]],
-    tags: ['rv', 'trailer', 'motorhome', 'camp', 'recreation'],
-    sym: ['RV', 'Trailer Head', 'RV Park'],
+    id: 'pin', name: 'Plain pin', group: 'Basic',
+    d: ['M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z', 'M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
+    tags: ['marker', 'generic', 'other', 'misc', 'default', 'crosshair'],
+    sym: ['Waypoint', 'Pin', 'Dot', 'Circle', 'Crosshair', 'Target'],
   },
   {
-    id: 'campfire', name: 'Campfire', group: 'Camp',
-    f: [['M3.4 17.4 19.4 13.7l.8 3.2L4.2 20.6Z', GLYPH.wood], ['M4.2 14 20.2 17.7l-.8 3.2L3.4 17.2Z', GLYPH.wood], ['M12 1.8c3.7 4.1 5.7 6.8 5.7 9.6a5.7 5.7 0 0 1-11.4 0c0-2.8 2-5.5 5.7-9.6ZM12 6.6c1.9 2.2 2.9 3.7 2.9 5.2a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3 2.9-5.2Z', GLYPH.flame]],
-    tags: ['fire', 'camp', 'ring', 'recreation'],
-    sym: ['Fire', 'Campfire'],
+    id: 'star', name: 'Star', group: 'Basic',
+    d: ['M12 3.5l2.6 5.6 6 .8-4.4 4.3 1.1 6.1-5.3-2.9-5.3 2.9 1.1-6.1L3.4 9.9l6-.8L12 3.5Z'],
+    tags: ['marker', 'favourite', 'favorite', 'generic', 'other', 'misc'],
+    sym: ['Star', 'Favorite', 'Anchor'],
   },
+  /* ------------------------------------------------------------ activities */
   {
-    id: 'cabin', name: 'Cabin / shelter', group: 'Camp',
-    f: [['M16.2 2.6h2.6v3l-2.6-1.9ZM12 3.4 23 11.5l-1.3 1.8L12 6.1 2.3 13.3 1 11.5ZM4.4 12.6h15.2v9.8H4.4Zm2 1.9v2.4h4.2v-2.4Zm7 0v2.4h4.2v-2.4Zm-3.1 4.3v3.6h3.4v-3.6Z', GLYPH.wood]],
-    tags: ['building', 'lodge', 'shelter', 'hut', 'camp'],
-    sym: ['Lodge', 'Cabin', 'Shelter', 'Hut'],
-  },
-  {
-    id: 'picnic', name: 'Picnic area', group: 'Camp',
-    f: [['M1.8 7.2h20.4v2.8H1.8ZM5.4 10.4h2.8L5.4 21.6H2.4ZM15.8 10.4h2.8l3 11.2h-3Z', GLYPH.woodLight], ['M3.8 13.8h16.4v2.6H3.8Z', GLYPH.wood]],
-    sym: ['Picnic Area', 'Picnic'],
-  },
-  {
-    id: 'lodging', name: 'Lodging', group: 'Camp',
-    f: [['M1.6 6h2.8v15.4H1.6ZM4.4 11.6h17v6.2h-17ZM19.4 17.8h2v3.6h-2Z', GLYPH.wood], ['M5.8 12.9h4.8v3.4H5.8Z', GLYPH.shell]],
-    sym: ['Hotel', 'Lodging'],
-  },
-
-  /* --------------------------------------------------------------- water */
-  {
-    id: 'water', name: 'Water source', group: 'Water',
-    f: [['M12 2.4c4.5 6 7 9.1 7 12a7 7 0 0 1-14 0c0-2.9 2.5-6 7-12ZM9.5 11.8a3.1 3.1 0 0 0 2.7 4.8 3.7 3.7 0 0 1-2.7-4.8Z', GLYPH.water]],
-    sym: ['Drinking Water', 'Water Source', 'Water'],
-  },
-  {
-    id: 'spring', name: 'Spring', group: 'Water',
-    f: [['M3 13.6h18v2.8a4.8 4.8 0 0 1-4.8 4.8H7.8A4.8 4.8 0 0 1 3 16.4ZM5.2 15.6v.8a2.6 2.6 0 0 0 2.6 2.6h8.4a2.6 2.6 0 0 0 2.6-2.6v-.8Z', GLYPH.water], ['M12 2.2c2.3 3.1 3.5 5 3.5 6.6a3.5 3.5 0 0 1-7 0c0-1.6 1.2-3.5 3.5-6.6ZM11 9.6h2v4.2h-2Z', GLYPH.water]],
-    tags: ['water', 'seep', 'source'],
-    sym: ['Spring'],
-  },
-  {
-    id: 'waterfall', name: 'Waterfall', group: 'Water',
-    f: [['M2.4 2.6h19.2v2.6c-2.4.9-4.6.7-7-.3-2.8-1.2-5.4-1.2-8.1-.1-1.3.5-2.6.7-4.1.5ZM6.2 6.6h2.1l-.4 9.6H5.8Zm4.7-.2h2.2l.1 9.8h-2.3Zm4.7.4h2.1l.5 9.4h-2.3ZM2 17.8c3.2-1.5 5.9-1.5 9.1 0 3.2 1.5 6.7 1.5 10.9 0v3.6c-4.2 1.5-7.7 1.5-10.9 0-3.2-1.5-5.9-1.5-9.1 0Z', GLYPH.water]],
-    tags: ['water', 'falls', 'cascade', 'cataract'],
-    sym: ['Waterfall', 'Falls', 'Cascade'],
-  },
-  {
-    id: 'ford', name: 'River crossing', group: 'Water',
-    f: [['M1.4 9.4h21.2v5.2H1.4Z', GLYPH.wood], ['M8.6 1.4h6.8v21.2H8.6Zm1.4 3.6v1.6h4V5Zm0 4.4v1.6h4V9.4Zm0 4.4v1.6h4v-1.6Zm0 4.4v1.6h4V18Z', GLYPH.water]],
-    tags: ['water', 'crossing', 'creek', 'stream'],
-    sym: ['Ford', 'Crossing'],
-  },
-  {
-    id: 'fishing', name: 'Fishing', group: 'Water',
-    f: [['M2.4 12c4.1-5.8 10.5-5.8 14.6 0-4.1 5.8-10.5 5.8-14.6 0ZM7.4 10.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM17.6 12 21.9 8.3c.4-.3 1.1 0 1.1.5v6.4c0 .5-.7.8-1.1.5Z', GLYPH.water]],
-    tags: ['fish', 'angling', 'pier', 'hatchery', 'ladder', 'water', 'recreation'],
-    sym: ['Fishing Area', 'Fishing', 'Fishing Pier', 'Fish Hatchery', 'Fish Ladder'],
-  },
-
-  {
-    id: 'paddle', name: 'Canoe / kayak', group: 'Water',
-    f: [['M1.4 10.6c1.2 5.8 5.2 8.8 10.6 8.8s9.4-3 10.6-8.8c-2.6 2.9-6.4 4.3-10.6 4.3S4 13.5 1.4 10.6Z', GLYPH.wood], ['M8.6 12.6 7.4 11.4 14.4 4.9 15.6 6.1ZM16 6.6 14 4.4 17.5 1.1 19.5 3.3Z', GLYPH.ink]],
-    tags: ['canoe', 'kayak', 'paddle', 'water', 'recreation'],
-    sym: ['Canoe Access', 'Kayaking', 'Canoe', 'Kayak', 'Paddling'],
-  },
-  {
-    id: 'swimming', name: 'Swimming', group: 'Water',
-    f: [['M1.6 16.4c3.2-1.5 5.9-1.5 9.1 0 3.2 1.5 6.7 1.5 10.9 0v3.4c-4.2 1.5-7.7 1.5-10.9 0-3.2-1.5-5.9-1.5-9.1 0Z', GLYPH.water], ['M7.4 4.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM3.6 12.2h9.6l6.6-5.4 1.6 1.9-7.6 6.2H3.6Z', GLYPH.ink]],
-    tags: ['swim', 'beach', 'water', 'recreation'],
-    sym: ['Swimming', 'Swim Area', 'Wading', 'Swim'],
-  },
-  {
-    id: 'geyser', name: 'Geyser / hot spring', group: 'Water',
-    f: [['M8.8 17.6c-2.4-5.4-1.7-9.9 3.2-14.6 4.9 4.7 5.6 9.2 3.2 14.6Zm-4.2-.4c-1.2-2.8-.9-5.2.8-7.4 1 2.6.8 5-.8 7.4Zm14.8 0c1.2-2.8.9-5.2-.8-7.4-1 2.6-.8 5 .8 7.4Z', GLYPH.water], ['M2.4 21.8c0-2.9 4.3-4.5 9.6-4.5s9.6 1.6 9.6 4.5Z', GLYPH.stone]],
-    tags: ['geyser', 'hot spring', 'thermal', 'water'],
-    sym: ['Geyser', 'Hot Spring', 'Thermal'],
-  },
-
-  {
-    id: 'marina', name: 'Marina / boat launch', group: 'Water',
-    f: [['M1.6 18.8c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.2c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M12.8 1.6 19.4 13h-6.6Zm-1.6 3.6V13H5.6ZM3 14.6h18l-2.4 4.2H5.4Z', GLYPH.ink]],
-    tags: ['marina', 'harbor', 'dock', 'sail', 'boat', 'ramp', 'launch', 'water', 'recreation'],
-    sym: ['Marina', 'Harbor', 'Harbour', 'Dock', 'Sailing', 'Boat Launch', 'Boat Ramp', 'Boating', 'Boat'],
-  },
-  {
-    id: 'ferry', name: 'Ferry', group: 'Water',
-    f: [['M1.6 18.8c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.2c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M2.4 12.6h19.2l-2.4 5.4H4.8Zm4.4-8.4h8.4v2.8h2.4v4.2H6.8V7h2.2V4.2Zm2.2 2.8h4V6.4h-4Z', GLYPH.wood]],
-    tags: ['ferry', 'crossing', 'boat', 'water'],
-    sym: ['Vehicle Ferry', 'Ferry', 'Passenger Ferry'],
-  },
-
-  {
-    id: 'beach', name: 'Beach', group: 'Water',
-    f: [['M12 2.6c-5.2 0-9.4 3.4-9.4 7.6.9-1 1.9-1.5 3.1-1.5s2.2.5 3.1 1.5c.9-1 1.9-1.5 3.2-1.5s2.3.5 3.2 1.5c.9-1 1.9-1.5 3.1-1.5s2.2.5 3.1 1.5c0-4.2-4.2-7.6-9.4-7.6Z', GLYPH.flame], ['M11.1 9.6h1.8v10.2a2.4 2.4 0 0 0 4.8 0h1.8a4.2 4.2 0 0 1-8.4 0Z', GLYPH.ink]],
-    tags: ['beach', 'shore', 'sand', 'swimming', 'water'],
-    sym: ['Beach Access', 'Beach', 'Shore'],
-  },
-  {
-    id: 'shipwreck', name: 'Shipwreck', group: 'Water',
-    f: [['M1.6 17.4c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.4c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M11.6 1.6 14 2.4l-2.2 6.4 6.4-1.8 2 5.6c-4 3.4-8.6 4.6-13.8 3.4L3.8 6.2l5.6-1.6Z', GLYPH.wood]],
-    tags: ['shipwreck', 'wreck', 'boat', 'water'],
-    sym: ['Shipwreck', 'Wreck'],
-  },
-
-  /* -------------------------------------------------------------- terrain */
-  {
-    id: 'peak', name: 'Summit', group: 'Terrain',
-    f: [['M12 2.4 22.6 21.6H1.4ZM12 7.4 8.2 13.6c2.5 1.3 5.1 1.3 7.6 0Z', GLYPH.stone]],
-    tags: ['summit', 'mountain', 'high point', 'recreation'],
-    sym: ['Summit', 'Peak', 'Mountain'],
-  },
-  {
-    id: 'pass', name: 'Pass / gap', group: 'Terrain',
-    d: ['M2 20 8 9l4 6', 'M22 20 16 9l-4 6', 'M12 15v5'],
-    sym: ['Pass', 'Gap', 'Saddle'],
-  },
-  {
-    id: 'viewpoint', name: 'Overlook', group: 'Terrain',
-    d: ['M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
-    tags: ['view', 'vista', 'scenic', 'overlook', 'landscape', 'recreation'],
-    sym: ['Scenic Area', 'Overlook', 'Viewpoint', 'Vista', 'Scenic', 'Scenic View', 'Scenery', 'Landscape', 'View'],
-  },
-  {
-    id: 'cave', name: 'Cave', group: 'Terrain',
-    d: ['M3 20V13a9 9 0 0 1 18 0v7', 'M9 20v-4a3 3 0 0 1 6 0v4'],
-    tags: ['cavern', 'karst', 'grotto', 'recreation'],
-    sym: ['Cave'],
-  },
-  {
-    id: 'forest', name: 'Forest', group: 'Terrain',
-    f: [['M12 1.6 8.1 7.4h1.6L6.5 12h1.9l-4 5.8h6.5v4.6h2.2v-4.6h6.5l-4-5.8h1.9l-3.2-4.6h1.6Z', GLYPH.leaf]],
-    sym: ['Forest', 'Park', 'Tree'],
-  },
-  {
-    id: 'wildlife', name: 'Wildlife', group: 'Terrain',
-    f: [['M18.6 3.2c.1-.6 1-.5 1 .1l-.1 2.4 1.5-1.6c.4-.5 1.1.2.8.7l-1.9 2.4c-.3.4-.8.6-1.3.5l-1.1-.2-1 2.5c1.6 1 2.6 2.7 2.6 4.7 0 1.2-.4 2.4-1 3.3v3.6c0 .6-.4 1-1 1s-1-.4-1-1v-2.2c-.8.4-1.7.6-2.6.6h-2.7l-.6 2.4c-.1.5-.7.9-1.2.7-.5-.1-.9-.7-.7-1.2l.5-2h-1.6l-.6 2.4c-.1.5-.7.9-1.2.7-.5-.1-.9-.7-.7-1.2l.7-2.7c-1.6-1-2.6-2.7-2.6-4.6 0-3.2 2.9-5.6 6.4-5.6h4l1.1-2.8-1.3-1.9c-.4-.5.4-1.1.8-.6l1.4 1.7Z', GLYPH.wood]],
-    tags: ['animal', 'bear', 'viewing'],
-    sym: ['Animal', 'Wildlife', 'Hunting Area', 'Bear Viewing', 'Bear'],
-  },
-
-  /* ---------------------------------------------------------- recreation */
-  {
-    id: 'ski', name: 'Winter sports', group: 'Recreation',
-    f: [['M15.6 1.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM12.6 7.2h3l2.5 3.8 3.5 1.4-.9 2.3-4.3-1.7-1.4-2-1.3 3.5 2.8 3-.6 2.7-4.4-4.6.6-4.9-2.6 1.8-1.3-2ZM2.4 18.6l17.9-3 .4 2.3-17.9 3Z', GLYPH.ink]],
-    tags: ['ski', 'skiing', 'snow', 'winter', 'nordic', 'sled', 'sledding', 'skating', 'ice', 'recreation'],
-    sym: ['Downhill Skiing', 'Cross Country Ski Trail', 'Skiing', 'Ski'],
-  },
-  {
-    id: 'playground', name: 'Playground', group: 'Recreation',
-    f: [['M3.8 4.4h16.4v2.2H3.8ZM4.6 5.6 2.2 21.4h2.3L6.9 5.6Zm14.8 0L21.8 21.4h-2.3L17.1 5.6Z', GLYPH.wood], ['M9 6.8h1.5v8.4H9Zm4.5 0H15v8.4h-1.5ZM7.8 15h8.4v2.2H7.8Z', GLYPH.ink]],
-    tags: ['playground', 'swings', 'play', 'children', 'recreation'],
-    sym: ['Playground', 'Play Area'],
-  },
-  {
-    id: 'bird', name: 'Birding', group: 'Recreation',
-    f: [['M1.8 16c2.6-4.8 5.6-6.2 9-4.4l1.2.7 1.2-.7c3.4-1.8 6.4-.4 9 4.4-2.4-2.5-5-2.9-7.8-1.3L12 16.2l-2.4-1.5c-2.8-1.6-5.4-1.2-7.8 1.3Zm10.4-9c1.5-2.7 3.3-3.5 5.3-2.5l.7.4.7-.4c2-1 3.8-.2 5.3 2.5-1.4-1.4-2.9-1.6-4.6-.7l-1.4.8-1.4-.8c-1.7-.9-3.2-.7-4.6.7Z', GLYPH.ink]],
-    tags: ['bird', 'birding', 'birdwatching', 'wildlife', 'recreation'],
-    sym: ['Birding Wildlife Viewing', 'Birding', 'Birdwatching', 'Waterfowl'],
-  },
-  {
-    id: 'flower', name: 'Wildflowers', group: 'Recreation',
-    f: [['M12 1.8c1.9 0 3.1 1.4 2.9 3.2 1.6-1 3.4-.6 4.3 1s.3 3.4-1.3 4.3c1.6.9 2.2 2.7 1.3 4.3s-2.7 2-4.3 1c.2 1.8-1 3.2-2.9 3.2s-3.1-1.4-2.9-3.2c-1.6 1-3.4.6-4.3-1s-.3-3.4 1.3-4.3c-1.6-.9-2.2-2.7-1.3-4.3s2.7-2 4.3-1C8.9 3.2 10.1 1.8 12 1.8Zm0 6.2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z', GLYPH.ember], ['M11.2 17.8h1.6v4.6h-1.6Zm-.6 1.4c-1.6-1.6-3.3-2.1-5.1-1.4.7 2 2.4 2.8 5.1 2.6Z', GLYPH.leaf]],
-    tags: ['flower', 'wildflower', 'bloom', 'meadow', 'recreation'],
-    sym: ['Flower Viewing', 'Wildflowers', 'Flowers'],
-  },
-  {
-    id: 'bicycle', name: 'Cycling', group: 'Recreation',
-    f: [['M5.8 12.4a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6Zm0 2.2a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Zm12.4-2.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6Zm0 2.2a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Z', GLYPH.ink], ['M13.6 4.2h4.2v2h-2.1l.9 2.8h-6.9l-1.4 2 3.2 4.2-1.6 1.2-4.2-5.6 3-4.2h6l-.7-2.4ZM9.4 8.8h6.8l1.8 5.6-1.9.6-1.4-4.2H9.4Z', GLYPH.ink]],
-    tags: ['bike', 'bicycle', 'cycling', 'mountain bike', 'recreation'],
-    sym: ['Bicycle Trail', 'Biking', 'Bike', 'Cycling', 'Mountain Biking'],
-  },
-  {
-    id: 'horse', name: 'Horseback riding', group: 'Recreation',
-    f: [['M12.4 2 13.8 5.6 15.6 2.6 16.9 6.5c1.8 1.2 2.8 3 2.9 5.3L21 21.6H12.6c0-2.6-.6-4.8-1.8-6.6l-4.6.6c-1.4.2-2.4-.4-2.7-1.6-.3-1.3.3-2.2 1.6-2.7L11.6 4.4ZM13.6 7.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z', GLYPH.wood]],
-    tags: ['horse', 'equestrian', 'riding', 'stable', 'recreation'],
-    sym: ['Horseback Riding', 'Horse Trail', 'Equestrian', 'Horse'],
-  },
-  {
-    id: 'climbing', name: 'Climbing', group: 'Recreation',
+    id: 'climbing', name: 'Climbing', group: 'Activities',
     f: [['M2.4 2.4h4.8v19.2H2.4Z', GLYPH.stoneDark], ['M14.6 2.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM12.6 8.2h3.2l1.6 4.6 2.8 2.6-1.6 1.8-2.6-2.4-.6 2.4 2.4 4.8-2.2 1.1-2.6-5.2-3.2 4.2-1.9-1.4 3.4-4.6-1.2-3.6-2.4 1.9-1.6-2Z', GLYPH.ink], ['M12.4 9.4 7 6.2l1.2-2 5.4 3.2Z', GLYPH.ink]],
     tags: ['climb', 'climbing', 'rock', 'bouldering', 'recreation'],
     sym: ['Climbing', 'Rock Climbing', 'Bouldering'],
   },
   {
-    id: 'stars', name: 'Star gazing', group: 'Recreation',
-    f: [['M9.6 1.8 11.4 6l4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2L3.6 7.8 7.8 6ZM18.2 9.6l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1ZM4.4 13.2l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8Z', GLYPH.ember], ['M1.6 21.6c1.8-3 4-4.5 6.6-4.5s4.4 1 5.4 3c1-1.4 2.4-2.1 4.2-2.1 2 0 3.7 1.2 5 3.6Z', GLYPH.stoneDark]],
-    tags: ['stars', 'night sky', 'astronomy', 'dark sky', 'recreation'],
-    sym: ['Star Gazing', 'Dark Sky', 'Astronomy'],
-  },
-  /* --------------------------------------------------------------- access */
-  {
-    id: 'trailhead', name: 'Trailhead', group: 'Access',
-    d: ['M7 21c0-6 3-6 3-11S7 5 7 3', 'M17 21c0-5-3-5-3-9s3-4 3-6'],
-    tags: ['hike', 'hiking', 'walk', 'recreation', 'trail'],
-    sym: ['Trailhead', 'Trail Head', 'Hiking', 'Hiker', 'Trail', 'Recreation', 'Recreation Area'],
+    id: 'bicycle', name: 'Bicycling', group: 'Activities',
+    f: [['M5.8 12.4a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6Zm0 2.2a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Zm12.4-2.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6Zm0 2.2a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Z', GLYPH.ink], ['M13.6 4.2h4.2v2h-2.1l.9 2.8h-6.9l-1.4 2 3.2 4.2-1.6 1.2-4.2-5.6 3-4.2h6l-.7-2.4ZM9.4 8.8h6.8l1.8 5.6-1.9.6-1.4-4.2H9.4Z', GLYPH.ink]],
+    tags: ['bike', 'bicycle', 'bicycling', 'cycling', 'mountain bike', 'recreation'],
+    sym: ['Bicycle Trail', 'Biking', 'Bike', 'Cycling', 'Mountain Biking'],
   },
   {
-    id: 'parking', name: 'Parking', group: 'Access',
-    d: ['M8 20V5h5a4.5 4.5 0 0 1 0 9H8'],
-    sym: ['Parking Area', 'Parking'],
+    id: 'hiking', name: 'Hiking', group: 'Activities',
+    f: [['M13.4 1.2a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2ZM7.1 7.8a1.3 1.3 0 0 1 1.3-1.3h1.9v6.9H8.4a1.3 1.3 0 0 1-1.3-1.3ZM11 6.5h3.2l-.2 6.7H11ZM11 13.2h1.6l-2.2 8.4H8.4ZM12.6 13.2h1.6l2.6 8.4h-2ZM14.2 7.1l3 3.7-1.1 1-1.9-2.2ZM17.5 9.8h1.1l.9 11.8h-1.1Z', GLYPH.ink]],
+    tags: ['hike', 'hiking', 'hiker', 'walk', 'walking', 'backpacking', 'trail', 'recreation'],
+    sym: ['Hiking', 'Hiker', 'Backpacking'],
   },
   {
-    id: 'gate', name: 'Gate', group: 'Access',
-    d: ['M3 6v14', 'M21 6v14', 'M3 9h18', 'M3 16h18', 'M3 12.5h18'],
-    tags: ['access', 'barrier'],
-    sym: ['Gate'],
+    id: 'horse', name: 'Horseback riding', group: 'Activities',
+    f: [['M12.4 2 13.8 5.6 15.6 2.6 16.9 6.5c1.8 1.2 2.8 3 2.9 5.3L21 21.6H12.6c0-2.6-.6-4.8-1.8-6.6l-4.6.6c-1.4.2-2.4-.4-2.7-1.6-.3-1.3.3-2.2 1.6-2.7L11.6 4.4ZM13.6 7.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z', GLYPH.wood]],
+    tags: ['horse', 'equestrian', 'riding', 'stable', 'recreation'],
+    sym: ['Horseback Riding', 'Horse Trail', 'Equestrian', 'Horse'],
   },
   {
-    id: 'gate-locked', name: 'Locked gate', group: 'Access',
-    d: ['M4 6v14', 'M20 6v14', 'M4 9h16', 'M4 16h16', 'M9.5 14.5h5v4h-5z', 'M10.5 14.5v-1.5a1.5 1.5 0 0 1 3 0v1.5'],
-    tags: ['access', 'barrier', 'closed', 'private'],
-    sym: ['Locked Gate', 'Closed'],
+    id: 'ski', name: 'Winter sports', group: 'Activities',
+    f: [['M15.6 1.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM12.6 7.2h3l2.5 3.8 3.5 1.4-.9 2.3-4.3-1.7-1.4-2-1.3 3.5 2.8 3-.6 2.7-4.4-4.6.6-4.9-2.6 1.8-1.3-2ZM2.4 18.6l17.9-3 .4 2.3-17.9 3Z', GLYPH.ink]],
+    tags: ['ski', 'skiing', 'snow', 'winter', 'nordic', 'sled', 'sledding', 'skating', 'ice', 'recreation'],
+    sym: ['Downhill Skiing', 'Cross Country Ski Trail', 'Skiing', 'Ski'],
+  },
+  /* ----------------------------------------------------------- camp & stay */
+  {
+    id: 'cabin', name: 'Cabin / shelter', group: 'Camp & stay',
+    f: [['M16.2 2.6h2.6v3l-2.6-1.9ZM12 3.4 23 11.5l-1.3 1.8L12 6.1 2.3 13.3 1 11.5ZM4.4 12.6h15.2v9.8H4.4Zm2 1.9v2.4h4.2v-2.4Zm7 0v2.4h4.2v-2.4Zm-3.1 4.3v3.6h3.4v-3.6Z', GLYPH.wood]],
+    tags: ['building', 'lodge', 'shelter', 'hut', 'camp'],
+    sym: ['Lodge', 'Cabin', 'Shelter', 'Hut'],
   },
   {
-    id: 'fourwd', name: '4WD / high clearance', group: 'Access',
+    id: 'camper', name: 'Camper / RV', group: 'Camp & stay',
+    f: [['M1.6 6.4h13.2l5 4.8v5.2h-1.5a3.4 3.4 0 0 0-6.8 0H9.9a3.4 3.4 0 0 0-6.8 0H1.6ZM3.6 8.4h5.2v3.6H3.6ZM15 9.2h2.4l1.8 2h-4.2Z', GLYPH.wood], ['M6.5 14a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm0 2.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2ZM16.5 14a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm0 2.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Z', GLYPH.ink]],
+    tags: ['rv', 'trailer', 'motorhome', 'camp', 'recreation'],
+    sym: ['RV', 'Trailer Head', 'RV Park'],
+  },
+  {
+    id: 'campfire', name: 'Campfire', group: 'Camp & stay',
+    f: [['M3.4 17.4 19.4 13.7l.8 3.2L4.2 20.6Z', GLYPH.wood], ['M4.2 14 20.2 17.7l-.8 3.2L3.4 17.2Z', GLYPH.wood], ['M12 1.8c3.7 4.1 5.7 6.8 5.7 9.6a5.7 5.7 0 0 1-11.4 0c0-2.8 2-5.5 5.7-9.6ZM12 6.6c1.9 2.2 2.9 3.7 2.9 5.2a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3 2.9-5.2Z', GLYPH.flame]],
+    tags: ['fire', 'camp', 'ring', 'recreation'],
+    sym: ['Fire', 'Campfire'],
+  },
+  {
+    id: 'lodging', name: 'Lodging', group: 'Camp & stay',
+    f: [['M1.6 6h2.8v15.4H1.6ZM4.4 11.6h17v6.2h-17ZM19.4 17.8h2v3.6h-2Z', GLYPH.wood], ['M5.8 12.9h4.8v3.4H5.8Z', GLYPH.shell]],
+    sym: ['Hotel', 'Lodging'],
+  },
+  {
+    id: 'picnic', name: 'Picnic area', group: 'Camp & stay',
+    f: [['M1.8 7.2h20.4v2.8H1.8ZM5.4 10.4h2.8L5.4 21.6H2.4ZM15.8 10.4h2.8l3 11.2h-3Z', GLYPH.woodLight], ['M3.8 13.8h16.4v2.6H3.8Z', GLYPH.wood]],
+    tags: ['playground', 'swings', 'play', 'children', 'recreation'],
+    sym: ['Picnic Area', 'Picnic', 'Playground', 'Play Area'],
+  },
+  {
+    id: 'tent', name: 'Tent site', group: 'Camp & stay',
+    f: [['M12 2.4 2 20.6h20ZM12 10.2c-1.1 0-3.7 6.6-3.7 8.2h7.4c0-1.6-2.6-8.2-3.7-8.2ZM1 21.2h22v1.6H1Z', GLYPH.leaf]],
+    tags: ['camp', 'campground', 'campsite', 'recreation'],
+    sym: ['Campground', 'Camp', 'Tent', 'Campsite'],
+  },
+  /* --------------------------------------------------------- getting there */
+  {
+    id: 'fourwd', name: '4WD', group: 'Getting there',
     d: ['M3 15h18', 'M5 15V9l3-3h6l3 4v5'],
     f: ['M7.5 19a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z', 'M16.5 19a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z'],
     tags: ['4wd', 'four wheel drive', 'high clearance', 'offroad'],
     sym: ['Four Wheel Drive', '4WD', 'Off Road'],
   },
   {
-    id: 'bridge', name: 'Bridge', group: 'Access',
-    d: ['M2 9h20', 'M3 9v10', 'M21 9v10', 'M3 15c4.5-5 13.5-5 18 0'],
-    tags: ['crossing', 'span', 'trestle', 'viaduct'],
-    sym: ['Bridge', 'Trestle Bridge', 'Truss'],
+    id: 'gate', name: 'Gate', group: 'Getting there',
+    d: ['M3 6v14', 'M21 6v14', 'M3 9h18', 'M3 16h18', 'M3 12.5h18'],
+    tags: ['access', 'barrier'],
+    sym: ['Gate'],
   },
   {
-    id: 'junction', name: 'Junction', group: 'Access',
-    d: ['M12 21V8', 'M12 8 5 3', 'M12 8l7-5'],
-    sym: ['Junction', 'Intersection'],
+    id: 'hazard', name: 'Hazard', group: 'Getting there',
+    d: [['M12 3.5 22 20.5H2L12 3.5Z', GLYPH.warn], 'M12 10v4.5'],
+    f: ['M12 18.3a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1Z'],
+    tags: ['danger', 'warning', 'construction', 'roadworks', 'road work', 'closed', 'rockfall',
+      'falling rocks', 'slide', 'rough', 'obstacle', 'steep', 'grade', 'rattlesnake', 'snake'],
+    sym: ['Danger', 'Hazard', 'Warning', 'Construction', 'Road Work', 'Roadworks', 'Falling Rocks',
+      'Rockfall', 'Rock Slide', 'Rock', 'Obstacle', 'Steep', 'Grade'],
   },
-
-  /* ------------------------------------------------------------- services */
+  {
+    id: 'gate-locked', name: 'Locked gate', group: 'Getting there',
+    d: ['M4 6v14', 'M20 6v14', 'M4 9h16', 'M4 16h16', 'M9.5 14.5h5v4h-5z', 'M10.5 14.5v-1.5a1.5 1.5 0 0 1 3 0v1.5'],
+    tags: ['access', 'barrier', 'closed', 'private'],
+    sym: ['Locked Gate', 'Closed'],
+  },
+  {
+    id: 'parking', name: 'Parking', group: 'Getting there',
+    d: ['M8 20V5h5a4.5 4.5 0 0 1 0 9H8'],
+    sym: ['Parking Area', 'Parking'],
+  },
+  {
+    id: 'private', name: 'Private / no entry', group: 'Getting there',
+    d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M5.6 5.6l12.8 12.8'],
+    sym: ['Private', 'No Entry', 'Restricted', 'Prohibited'],
+  },
+  {
+    id: 'trailhead', name: 'Trailhead', group: 'Getting there',
+    d: ['M7 21c0-6 3-6 3-11S7 5 7 3', 'M17 21c0-5-3-5-3-9s3-4 3-6'],
+    tags: ['hike', 'hiking', 'walk', 'recreation', 'trail'],
+    sym: ['Trailhead', 'Trail Head', 'Trail', 'Recreation', 'Recreation Area'],
+  },
+  /* --------------------------------------------------- history & buildings */
+  {
+    id: 'barn', name: 'Barn / stable', group: 'History & buildings',
+    f: [['M12 1.6 18.2 5.6 21.6 9.2v12.6H2.4V9.2L5.8 5.6ZM9.4 13.4h5.2v8.4H9.4Z', GLYPH.brick]],
+    tags: ['barn', 'stable', 'farm', 'horse', 'building'],
+    sym: ['Stable', 'Barn', 'Farm'],
+  },
+  {
+    id: 'cemetery', name: 'Cemetery', group: 'History & buildings',
+    d: ['M6 21V9a6 6 0 0 1 12 0v12', 'M3 21h18', 'M12 8v7', 'M9 11h6'],
+    tags: ['grave', 'graveyard', 'burial', 'headstone', 'historic'],
+    sym: ['Cemetery', 'Grave', 'Graveyard', 'Burial', 'Tomb'],
+  },
+  {
+    id: 'church', name: 'Church', group: 'History & buildings',
+    d: ['M12 2v5', 'M9.5 4.5h5', 'M6 21V12l6-5 6 5v9', 'M2 21h20', 'M10 21v-4h4v4'],
+    tags: ['building', 'chapel', 'religious', 'worship', 'meetinghouse'],
+    sym: ['Church', 'Chapel', 'Religious', 'Place of Worship', 'Mission', 'Temple'],
+  },
+  {
+    id: 'dam', name: 'Dam', group: 'History & buildings',
+    d: ['M3 21V5h5l4 16H3Z', 'M14 21h7', 'M13 10c2.5 1.5 5.5 1.5 8 0', 'M13 15c2.5 1.5 5.5 1.5 8 0'],
+    tags: ['water', 'reservoir', 'spillway', 'impoundment', 'lock', 'towpath', 'aqueduct', 'navigation',
+      'canal'],
+    sym: ['Dam', 'Reservoir', 'Spillway', 'Canal', 'Lock', 'Canal Lock', 'Aqueduct'],
+  },
+  {
+    id: 'tower', name: 'Fire lookout tower', group: 'History & buildings',
+    f: [['M5.2 3.1h13.6l-1.5 2.2h-1v2.2h1.1v2.1H6.6V7.5h1.1V5.3h-1ZM9.5 5.3v2.2h5V5.3ZM6.6 10.4h10.8v1.5H6.6ZM8.9 12.4h1.7l-1.2 4.1h4.2l-1.2-4.1h1.7l2.6 9h-1.8l-.6-2.1H8.7l-.6 2.1H6.3ZM9.2 17.9h5.6l.4 1.4H8.8ZM4.4 21.4h15.2v1.5H4.4Z', GLYPH.wood]],
+    tags: ['building', 'fire lookout', 'watchtower', 'historic'],
+    sym: ['Tower', 'Lookout', 'Fire Tower', 'Fire Lookout', 'Lookout Tower', 'Observation Tower'],
+  },
+  {
+    id: 'ruins', name: 'Ghost town / ruins', group: 'History & buildings',
+    d: ['M3 21V11l4-3v4l4-3v5l4-4v4l3-2v9', 'M2 21h20'],
+    tags: ['building', 'ghost town', 'abandoned', 'derelict', 'historic', 'store', 'shop', 'business',
+      'boarded', 'condemned', 'vacant', 'closed', 'empty', 'ruin', 'house', 'decay'],
+    sym: ['Ghost Town', 'Ruins', 'Ruin', 'Abandoned Town', 'Abandoned', 'Abandoned Building',
+      'Abandoned Business', 'Derelict', 'Derelict Building', 'Boarded Up', 'Condemned', 'Vacant',
+      'Out of Business'],
+  },
+  {
+    id: 'historic', name: 'Historic site', group: 'History & buildings',
+    d: ['M3 20h18', 'M5 20V9l7-5 7 5v11', 'M9 20v-6h6v6'],
+    tags: ['building', 'landmark', 'heritage', 'monument', 'museum'],
+    sym: ['Building', 'Historic', 'Historic Site', 'Landmark', 'Courthouse'],
+  },
+  {
+    id: 'industry', name: 'Industrial heritage', group: 'History & buildings',
+    d: ['M3 21V10l5 3v-3l5 3v-3l5 3v8', 'M2 21h20', 'M4 10V4h3v7'],
+    tags: ['building', 'factory', 'mill', 'plant', 'works', 'furnace', 'mining', 'quarry', 'shaft', 'adit',
+      'industry', 'mine', 'heritage'],
+    sym: ['Industry', 'Factory', 'Mill', 'Plant', 'Industrial', 'Furnace', 'Works', 'Mine', 'Mining'],
+  },
+  {
+    id: 'lighthouse', name: 'Lighthouse', group: 'History & buildings',
+    d: ['M9 21l1.5-11h3L15 21', 'M8 10h8', 'M10 10V6h4v4', 'M6 21h12', 'M2.5 8h3.5', 'M18 8h3.5', 'M9.8 15.5h4.4'],
+    tags: ['building', 'beacon', 'light', 'water', 'coast'],
+    sym: ['Lighthouse', 'Light', 'Beacon'],
+  },
+  {
+    id: 'military', name: 'Military heritage', group: 'History & buildings',
+    d: ['M12 3 4 6v6c0 4.5 3.5 7.6 8 9 4.5-1.4 8-4.5 8-9V6l-8-3Z'],
+    f: ['M12 8l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 14l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4L12 8Z'],
+    tags: ['building', 'fort', 'base', 'armory', 'battlefield', 'cannon', 'artillery', 'civil war',
+      'historic', 'heritage'],
+    sym: ['Military', 'Fort', 'Base', 'Armory', 'Battlefield', 'Bunker', 'Cannon', 'Artillery',
+      'Gun Emplacement'],
+  },
+  {
+    id: 'monument', name: 'Monument', group: 'History & buildings',
+    f: [['M12 1.4 14.9 6.6V17H9.1V6.6Z', GLYPH.stone], ['M6.8 17.8h10.4v1.8H6.8ZM4.4 20.2h15.2v2.2H4.4Z', GLYPH.ink]],
+    tags: ['monument', 'obelisk', 'memorial', 'statue', 'historic'],
+    sym: ['Monument', 'Memorial', 'Statue'],
+  },
+  {
+    id: 'museum', name: 'Museum', group: 'History & buildings',
+    f: [['M12 1.8 23 8.2H1ZM3.4 9.8h2.8v9.2H3.4Zm4.8 0H11v9.2H8.2Zm4.8 0h2.8v9.2H13Zm4.8 0h2.8v9.2h-2.8Z', GLYPH.stone], ['M1.6 19.6h20.8v2.6H1.6Z', GLYPH.ink]],
+    tags: ['museum', 'gallery', 'exhibit', 'visitor center', 'historic'],
+    sym: ['Museum', 'Interpretive Exhibit', 'Gallery', 'Exhibit'],
+  },
+  {
+    id: 'shipwreck', name: 'Shipwreck', group: 'History & buildings',
+    f: [['M1.6 17.4c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.4c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M11.6 1.6 14 2.4l-2.2 6.4 6.4-1.8 2 5.6c-4 3.4-8.6 4.6-13.8 3.4L3.8 6.2l5.6-1.6Z', GLYPH.wood]],
+    tags: ['shipwreck', 'wreck', 'boat', 'water'],
+    sym: ['Shipwreck', 'Wreck'],
+  },
+  /* ------------------------------------------------------ scenery & nature */
+  {
+    id: 'beach', name: 'Beach', group: 'Scenery & nature',
+    f: [['M12 2.6c-5.2 0-9.4 3.4-9.4 7.6.9-1 1.9-1.5 3.1-1.5s2.2.5 3.1 1.5c.9-1 1.9-1.5 3.2-1.5s2.3.5 3.2 1.5c.9-1 1.9-1.5 3.1-1.5s2.2.5 3.1 1.5c0-4.2-4.2-7.6-9.4-7.6Z', GLYPH.flame], ['M11.1 9.6h1.8v10.2a2.4 2.4 0 0 0 4.8 0h1.8a4.2 4.2 0 0 1-8.4 0Z', GLYPH.ink]],
+    tags: ['beach', 'shore', 'sand', 'swimming', 'water'],
+    sym: ['Beach Access', 'Beach', 'Shore'],
+  },
+  {
+    id: 'bird', name: 'Birding', group: 'Scenery & nature',
+    f: [['M1.8 16c2.6-4.8 5.6-6.2 9-4.4l1.2.7 1.2-.7c3.4-1.8 6.4-.4 9 4.4-2.4-2.5-5-2.9-7.8-1.3L12 16.2l-2.4-1.5c-2.8-1.6-5.4-1.2-7.8 1.3Zm10.4-9c1.5-2.7 3.3-3.5 5.3-2.5l.7.4.7-.4c2-1 3.8-.2 5.3 2.5-1.4-1.4-2.9-1.6-4.6-.7l-1.4.8-1.4-.8c-1.7-.9-3.2-.7-4.6.7Z', GLYPH.ink]],
+    tags: ['bird', 'birding', 'birdwatching', 'wildlife', 'recreation'],
+    sym: ['Birding Wildlife Viewing', 'Birding', 'Birdwatching', 'Waterfowl'],
+  },
+  {
+    id: 'cave', name: 'Cave', group: 'Scenery & nature',
+    d: ['M3 20V13a9 9 0 0 1 18 0v7', 'M9 20v-4a3 3 0 0 1 6 0v4'],
+    tags: ['cavern', 'karst', 'grotto', 'recreation'],
+    sym: ['Cave'],
+  },
+  {
+    id: 'forest', name: 'Forest', group: 'Scenery & nature',
+    f: [['M12 1.6 8.1 7.4h1.6L6.5 12h1.9l-4 5.8h6.5v4.6h2.2v-4.6h6.5l-4-5.8h1.9l-3.2-4.6h1.6Z', GLYPH.leaf]],
+    sym: ['Forest', 'Park', 'Tree'],
+  },
+  {
+    id: 'viewpoint', name: 'Overlook', group: 'Scenery & nature',
+    d: ['M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
+    tags: ['view', 'vista', 'scenic', 'overlook', 'landscape', 'recreation'],
+    sym: ['Scenic Area', 'Overlook', 'Viewpoint', 'Vista', 'Scenic', 'Scenic View', 'Scenery', 'Landscape', 'View'],
+  },
+  {
+    id: 'pass', name: 'Pass / gap', group: 'Scenery & nature',
+    d: ['M2 20 8 9l4 6', 'M22 20 16 9l-4 6', 'M12 15v5'],
+    sym: ['Pass', 'Gap', 'Saddle'],
+  },
+  {
+    id: 'photo', name: 'Photo spot', group: 'Scenery & nature',
+    d: ['M3 8h4l2-3h6l2 3h4v12H3V8Z', 'M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
+    tags: ['camera', 'picture', 'photography'],
+    sym: ['Photo', 'Camera'],
+  },
+  {
+    id: 'stars', name: 'Star gazing', group: 'Scenery & nature',
+    f: [['M9.6 1.8 11.4 6l4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2L3.6 7.8 7.8 6ZM18.2 9.6l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1ZM4.4 13.2l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8Z', GLYPH.ember], ['M1.6 21.6c1.8-3 4-4.5 6.6-4.5s4.4 1 5.4 3c1-1.4 2.4-2.1 4.2-2.1 2 0 3.7 1.2 5 3.6Z', GLYPH.stoneDark]],
+    tags: ['stars', 'night sky', 'astronomy', 'dark sky', 'recreation'],
+    sym: ['Star Gazing', 'Dark Sky', 'Astronomy'],
+  },
+  {
+    id: 'peak', name: 'Summit', group: 'Scenery & nature',
+    f: [['M12 2.4 22.6 21.6H1.4ZM12 7.4 8.2 13.6c2.5 1.3 5.1 1.3 7.6 0Z', GLYPH.stone]],
+    tags: ['summit', 'mountain', 'high point', 'recreation'],
+    sym: ['Summit', 'Peak', 'Mountain'],
+  },
+  {
+    id: 'waterfall', name: 'Waterfall', group: 'Scenery & nature',
+    f: [['M2.4 2.6h19.2v2.6c-2.4.9-4.6.7-7-.3-2.8-1.2-5.4-1.2-8.1-.1-1.3.5-2.6.7-4.1.5ZM6.2 6.6h2.1l-.4 9.6H5.8Zm4.7-.2h2.2l.1 9.8h-2.3Zm4.7.4h2.1l.5 9.4h-2.3ZM2 17.8c3.2-1.5 5.9-1.5 9.1 0 3.2 1.5 6.7 1.5 10.9 0v3.6c-4.2 1.5-7.7 1.5-10.9 0-3.2-1.5-5.9-1.5-9.1 0Z', GLYPH.water]],
+    tags: ['water', 'falls', 'cascade', 'cataract'],
+    sym: ['Waterfall', 'Falls', 'Cascade'],
+  },
+  {
+    id: 'flower', name: 'Wildflowers', group: 'Scenery & nature',
+    f: [['M12 1.8c1.9 0 3.1 1.4 2.9 3.2 1.6-1 3.4-.6 4.3 1s.3 3.4-1.3 4.3c1.6.9 2.2 2.7 1.3 4.3s-2.7 2-4.3 1c.2 1.8-1 3.2-2.9 3.2s-3.1-1.4-2.9-3.2c-1.6 1-3.4.6-4.3-1s-.3-3.4 1.3-4.3c-1.6-.9-2.2-2.7-1.3-4.3s2.7-2 4.3-1C8.9 3.2 10.1 1.8 12 1.8Zm0 6.2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z', GLYPH.ember], ['M11.2 17.8h1.6v4.6h-1.6Zm-.6 1.4c-1.6-1.6-3.3-2.1-5.1-1.4.7 2 2.4 2.8 5.1 2.6Z', GLYPH.leaf]],
+    tags: ['flower', 'wildflower', 'bloom', 'meadow', 'recreation'],
+    sym: ['Flower Viewing', 'Wildflowers', 'Flowers'],
+  },
+  {
+    id: 'wildlife', name: 'Wildlife', group: 'Scenery & nature',
+    f: [['M18.6 3.2c.1-.6 1-.5 1 .1l-.1 2.4 1.5-1.6c.4-.5 1.1.2.8.7l-1.9 2.4c-.3.4-.8.6-1.3.5l-1.1-.2-1 2.5c1.6 1 2.6 2.7 2.6 4.7 0 1.2-.4 2.4-1 3.3v3.6c0 .6-.4 1-1 1s-1-.4-1-1v-2.2c-.8.4-1.7.6-2.6.6h-2.7l-.6 2.4c-.1.5-.7.9-1.2.7-.5-.1-.9-.7-.7-1.2l.5-2h-1.6l-.6 2.4c-.1.5-.7.9-1.2.7-.5-.1-.9-.7-.7-1.2l.7-2.7c-1.6-1-2.6-2.7-2.6-4.6 0-3.2 2.9-5.6 6.4-5.6h4l1.1-2.8-1.3-1.9c-.4-.5.4-1.1.8-.6l1.4 1.7Z', GLYPH.wood]],
+    tags: ['animal', 'bear', 'viewing'],
+    sym: ['Animal', 'Wildlife', 'Hunting Area', 'Bear Viewing', 'Bear'],
+  },
+  /* -------------------------------------------------------------- services */
+  {
+    id: 'dump', name: 'Dump station', group: 'Services',
+    d: ['M4 6h12v8H4z', 'M16 9h3l2 3v2h-5', 'M7 18v2', 'M13 18v2', 'M4 14v2h15v-2'],
+    sym: ['Dump Station'],
+  },
+  {
+    id: 'ev', name: 'EV charging', group: 'Services',
+    f: [['M5.6 3.6a3 3 0 0 1 3-3h6.8a3 3 0 0 1 3 3v18.8H5.6Z', GLYPH.ink], ['M13.4 5.4H9.8l-2.6 6.6h2.8l-.9 4.8 5-7.2h-3Z', GLYPH.spark]],
+    tags: ['ev', 'electric', 'charging', 'charger', 'car'],
+    sym: ['Electric Car Charging', 'EV Charging', 'Charging Station'],
+  },
+  {
+    id: 'firstaid', name: 'First aid', group: 'Services',
+    d: ['M3 7h18v12H3z', ['M12 10v6', GLYPH.aid], ['M9 13h6', GLYPH.aid]],
+    tags: ['medical', 'asylum', 'sanatorium', 'clinic', 'hospital'],
+    sym: ['Medical Facility', 'First Aid', 'Hospital', 'Medical', 'Clinic', 'Asylum', 'Sanatorium'],
+  },
+  {
+    id: 'food', name: 'Food', group: 'Services',
+    f: [['M5.4 2.2h1.8v5.4h1.2V2.2h1.8v5.4h1.2V2.2h1.8v6.4c0 1.4-.9 2.4-2.2 2.7v10.5H7.6V11.3c-1.3-.3-2.2-1.3-2.2-2.7ZM16.6 2c1.9 1.5 2.8 3.8 2.8 6.9 0 1.9-.7 3.2-1.9 3.8v9.1h-2.2V12.7c-1.1-.6-1.7-1.8-1.7-3.6C13.6 5.9 14.7 3.4 16.6 2Z', GLYPH.ink]],
+    tags: ['food', 'restaurant', 'cafe', 'diner', 'eat', 'services'],
+    sym: ['Food Service', 'Restaurant', 'Cafe', 'Food'],
+  },
   {
     id: 'fuel', name: 'Fuel', group: 'Services',
     d: ['M4 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16', 'M3 21h11', 'M4 10h9', 'M13 8h3l2 2v7a2 2 0 0 0 2-2v-6l-2-3'],
     sym: ['Gas Station', 'Fuel'],
   },
   {
-    id: 'air', name: 'Air / tires', group: 'Services',
-    d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z', 'M12 3v5.5', 'M4.5 17l4.7-2.7', 'M19.5 17l-4.7-2.7'],
-    sym: ['Air', 'Tire'],
-  },
-  {
     id: 'mechanic', name: 'Mechanic', group: 'Services',
     d: ['M15.5 3.5a5 5 0 0 0-6.2 6.7L3 16.5 7.5 21l6.3-6.3a5 5 0 0 0 6.7-6.2l-3.2 3.2-2.8-.7-.7-2.8 3.2-3.2Z'],
-    tags: ['towing', 'tow', 'wrecker', 'repair'],
-    sym: ['Car Repair', 'Mechanic', 'Towing'],
+    tags: ['towing', 'tow', 'wrecker', 'repair', 'air', 'tires'],
+    sym: ['Car Repair', 'Mechanic', 'Towing', 'Air', 'Tire'],
   },
   {
-    id: 'store', name: 'Store / supplies', group: 'Services',
-    d: ['M3 7h18l-1.5 4H4.5L3 7Z', 'M5 11v9h14v-9', 'M9 20v-5h6v5'],
-    sym: ['Shopping Center', 'Store', 'Convenience Store', 'Grocery'],
+    id: 'signal', name: 'Phone / cell signal', group: 'Services',
+    d: ['M4 20V14', 'M9.3 20V10', 'M14.7 20V6', 'M20 20V3'],
+    tags: ['cell', 'phone', 'reception', 'tower', 'telephone', 'call', 'emergency', 'services', 'wifi',
+      'wi-fi', 'internet', 'wireless'],
+    sym: ['Cell Tower', 'Signal', 'Cell Signal', 'Telephone', 'Phone', 'Emergency Telephone', 'Wi-Fi', 'WiFi',
+      'Wireless Internet', 'Internet'],
+  },
+  {
+    id: 'ranger', name: 'Ranger / info', group: 'Services',
+    d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 11v6'],
+    f: ['M12 8.4a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3Z'],
+    tags: ['visitor', 'center', 'entrance', 'information'],
+    sym: ['Information', 'Ranger Station', 'Info', 'Visitor Center', 'Entrance Station'],
   },
   {
     id: 'restroom', name: 'Restroom', group: 'Services',
@@ -508,261 +652,96 @@ export const PIN_ICONS = [
     sym: ['Shower'],
   },
   {
-    id: 'dump', name: 'Dump station', group: 'Services',
-    d: ['M4 6h12v8H4z', 'M16 9h3l2 3v2h-5', 'M7 18v2', 'M13 18v2', 'M4 14v2h15v-2'],
-    sym: ['Dump Station'],
+    id: 'store', name: 'Store / supplies', group: 'Services',
+    d: ['M3 7h18l-1.5 4H4.5L3 7Z', 'M5 11v9h14v-9', 'M9 20v-5h6v5'],
+    sym: ['Shopping Center', 'Store', 'Convenience Store', 'Grocery'],
   },
+  /* -------------------------------------------------------- transportation */
   {
-    id: 'food', name: 'Food', group: 'Services',
-    f: [['M5.4 2.2h1.8v5.4h1.2V2.2h1.8v5.4h1.2V2.2h1.8v6.4c0 1.4-.9 2.4-2.2 2.7v10.5H7.6V11.3c-1.3-.3-2.2-1.3-2.2-2.7ZM16.6 2c1.9 1.5 2.8 3.8 2.8 6.9 0 1.9-.7 3.2-1.9 3.8v9.1h-2.2V12.7c-1.1-.6-1.7-1.8-1.7-3.6C13.6 5.9 14.7 3.4 16.6 2Z', GLYPH.ink]],
-    tags: ['food', 'restaurant', 'cafe', 'diner', 'eat', 'services'],
-    sym: ['Food Service', 'Restaurant', 'Cafe', 'Food'],
-  },
-  {
-    id: 'phone', name: 'Telephone', group: 'Services',
-    f: [['M4.8 3c1.9-.8 3.6-.2 4.6 1.7l1.4 2.6c.9 1.7.5 3.2-1.1 4.2l-.3.2c.9 1.9 2.3 3.3 4.2 4.2l.2-.3c1-1.6 2.5-2 4.2-1.1l2.6 1.4c1.9 1 2.5 2.7 1.7 4.6-.7 1.5-2 2.3-3.9 2.3-6.5 0-15.1-8.6-15.1-15.1 0-1.9.8-3.2 2.3-3.9Z', GLYPH.ink]],
-    tags: ['phone', 'telephone', 'call', 'emergency', 'services'],
-    sym: ['Telephone', 'Phone', 'Emergency Telephone'],
-  },
-  {
-    id: 'wifi', name: 'Wi-Fi', group: 'Services',
-    f: [['M12 17.2a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Zm0-5.8c2.3 0 4.4 1 5.9 2.5l-2.2 2.2a5.2 5.2 0 0 0-7.4 0l-2.2-2.2A8.3 8.3 0 0 1 12 11.4Zm0-5.8c3.8 0 7.3 1.6 9.8 4.1l-2.2 2.2A11 11 0 0 0 12 8.6c-3.1 0-5.8 1.2-7.6 3.3L2.2 9.7A13.8 13.8 0 0 1 12 5.6Z', GLYPH.ink]],
-    tags: ['wifi', 'wi-fi', 'internet', 'wireless', 'services'],
-    sym: ['Wi-Fi', 'WiFi', 'Wireless Internet', 'Internet'],
-  },
-  {
-    id: 'signal', name: 'Cell signal', group: 'Services',
-    d: ['M4 20V14', 'M9.3 20V10', 'M14.7 20V6', 'M20 20V3'],
-    tags: ['cell', 'phone', 'reception', 'tower'],
-    sym: ['Cell Tower', 'Signal', 'Cell Signal'],
-  },
-
-  /* ------------------------------------------------------------- interest */
-  {
-    id: 'historic', name: 'Historic site', group: 'Interest',
-    d: ['M3 20h18', 'M5 20V9l7-5 7 5v11', 'M9 20v-6h6v6'],
-    tags: ['building', 'landmark', 'heritage', 'monument', 'museum'],
-    sym: ['Building', 'Historic', 'Historic Site', 'Landmark', 'Courthouse'],
-  },
-  {
-    id: 'ruins', name: 'Ghost town / ruins', group: 'Interest',
-    d: ['M3 21V11l4-3v4l4-3v5l4-4v4l3-2v9', 'M2 21h20'],
-    tags: ['building', 'ghost town', 'abandoned', 'derelict', 'historic'],
-    sym: ['Ghost Town', 'Ruins', 'Ruin', 'Abandoned Town'],
-  },
-  {
-    id: 'mine', name: 'Mine', group: 'Interest',
-    d: ['M4 20 14 5', 'M9.5 12.5 20 20', 'M17 4l3 3', 'M15.5 5.5 18.5 8.5'],
-    tags: ['mining', 'quarry', 'shaft', 'adit', 'industry'],
-    sym: ['Mine', 'Mining'],
-  },
-  {
-    id: 'tower', name: 'Fire lookout tower', group: 'Interest',
-    f: [['M5.2 3.1h13.6l-1.5 2.2h-1v2.2h1.1v2.1H6.6V7.5h1.1V5.3h-1ZM9.5 5.3v2.2h5V5.3ZM6.6 10.4h10.8v1.5H6.6ZM8.9 12.4h1.7l-1.2 4.1h4.2l-1.2-4.1h1.7l2.6 9h-1.8l-.6-2.1H8.7l-.6 2.1H6.3ZM9.2 17.9h5.6l.4 1.4H8.8ZM4.4 21.4h15.2v1.5H4.4Z', GLYPH.wood]],
-    tags: ['building', 'fire lookout', 'watchtower', 'historic'],
-    sym: ['Tower', 'Lookout', 'Fire Tower', 'Fire Lookout', 'Lookout Tower', 'Observation Tower'],
-  },
-  {
-    id: 'photo', name: 'Photo spot', group: 'Interest',
-    d: ['M3 8h4l2-3h6l2 3h4v12H3V8Z', 'M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
-    tags: ['camera', 'picture', 'photography'],
-    sym: ['Photo', 'Camera'],
-  },
-  {
-    id: 'ranger', name: 'Ranger / info', group: 'Interest',
-    d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 11v6'],
-    f: ['M12 8.4a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3Z'],
-    tags: ['visitor', 'center', 'entrance', 'information'],
-    sym: ['Information', 'Ranger Station', 'Info', 'Visitor Center', 'Entrance Station'],
-  },
-
-  /* --------------------------------------------------------------- hazard */
-  {
-    id: 'hazard', name: 'Hazard', group: 'Hazard',
-    d: [['M12 3.5 22 20.5H2L12 3.5Z', GLYPH.warn], 'M12 10v4.5'],
-    f: ['M12 18.3a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1Z'],
-    tags: ['danger', 'warning', 'construction', 'roadworks', 'road work', 'closed', 'rockfall',
-      'falling rocks', 'slide', 'rough', 'obstacle', 'steep', 'grade', 'rattlesnake', 'snake'],
-    sym: ['Danger', 'Hazard', 'Warning', 'Construction', 'Road Work', 'Roadworks', 'Falling Rocks',
-      'Rockfall', 'Rock Slide', 'Rock', 'Obstacle', 'Steep', 'Grade'],
-  },
-  {
-    id: 'private', name: 'Private / no entry', group: 'Hazard',
-    d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M5.6 5.6l12.8 12.8'],
-    sym: ['Private', 'No Entry', 'Restricted', 'Prohibited'],
-  },
-  {
-    id: 'firstaid', name: 'First aid', group: 'Hazard',
-    d: ['M3 7h18v12H3z', ['M12 10v6', GLYPH.aid], ['M9 13h6', GLYPH.aid]],
-    sym: ['Medical Facility', 'First Aid'],
-  },
-
-  /* ---------------------------------------------------------------- basic */
-  {
-    id: 'pin', name: 'Plain pin', group: 'Basic',
-    d: ['M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z', 'M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
-    tags: ['marker', 'generic', 'other', 'misc', 'default', 'crosshair'],
-    sym: ['Waypoint', 'Pin', 'Dot', 'Circle', 'Crosshair', 'Target'],
-  },
-  {
-    id: 'flag', name: 'Flag', group: 'Basic',
-    d: ['M5 21V4', 'M5 5h12l-2.5 4L17 13H5'],
-    tags: ['marker', 'generic', 'other', 'misc'],
-    sym: ['Flag', 'Flag, Blue', 'Flag, Green', 'Flag, Red'],
-  },
-  {
-    id: 'star', name: 'Star', group: 'Basic',
-    d: ['M12 3.5l2.6 5.6 6 .8-4.4 4.3 1.1 6.1-5.3-2.9-5.3 2.9 1.1-6.1L3.4 9.9l6-.8L12 3.5Z'],
-    tags: ['marker', 'favourite', 'favorite', 'generic', 'other', 'misc'],
-    sym: ['Star', 'Favorite', 'Anchor'],
-  },
-  /* -------------------------------------------------------------- places */
-  {
-    id: 'house', name: 'House', group: 'Places',
-    d: ['M3 12 12 4l9 8', 'M5 10.5V21h14V10.5', 'M10 21v-5h4v5', 'M17 5v3.5'],
-    tags: ['building', 'home', 'residence', 'farmhouse', 'dwelling'],
-    sym: ['House', 'Home', 'Residence', 'Farmhouse'],
-  },
-  {
-    id: 'abandoned', name: 'Abandoned', group: 'Places',
-    /*
-     * One crossed-out building, for all of it.
-     *
-     * There were two: a storefront with an awning for "abandoned business"
-     * and this one for "abandoned building". Nobody standing in front of a
-     * shut place decides which of those it is - a boarded-up store is both -
-     * and two pictures for one meaning is a worse picker, not a richer one.
-     * The building is the general shape, so it is the one that stayed.
-     */
-    d: ['M4 21V9l8-5 8 5v12', 'M2 21h20', 'M7.5 12.5l9 6', 'M16.5 12.5l-9 6'],
-    tags: ['building', 'store', 'shop', 'business', 'derelict', 'boarded', 'condemned',
-      'vacant', 'closed', 'empty', 'ruin', 'house', 'decay'],
-    sym: ['Abandoned', 'Abandoned Building', 'Abandoned Business', 'Derelict', 'Derelict Building',
-      'Boarded Up', 'Condemned', 'Vacant', 'Out of Business'],
-  },
-  {
-    id: 'hospital', name: 'Hospital', group: 'Places',
-    d: ['M4 21V6h16v15', 'M2 21h20', 'M12 8.5v6', 'M9 11.5h6', 'M10 21v-3.5h4V21'],
-    tags: ['building', 'medical', 'asylum', 'sanatorium', 'clinic'],
-    sym: ['Hospital', 'Medical', 'Clinic', 'Asylum', 'Sanatorium'],
-  },
-  {
-    id: 'school', name: 'School', group: 'Places',
-    d: ['M2 9l10-4 10 4-10 4L2 9Z', 'M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5', 'M22 9v5'],
-    tags: ['building', 'schoolhouse', 'college', 'university'],
-    sym: ['School', 'Schoolhouse', 'College', 'University', 'Academy'],
-  },
-  {
-    id: 'church', name: 'Church', group: 'Places',
-    d: ['M12 2v5', 'M9.5 4.5h5', 'M6 21V12l6-5 6 5v9', 'M2 21h20', 'M10 21v-4h4v4'],
-    tags: ['building', 'chapel', 'religious', 'worship', 'meetinghouse'],
-    sym: ['Church', 'Chapel', 'Religious', 'Place of Worship', 'Mission', 'Temple'],
-  },
-  {
-    id: 'industry', name: 'Industry', group: 'Places',
-    d: ['M3 21V10l5 3v-3l5 3v-3l5 3v8', 'M2 21h20', 'M4 10V4h3v7'],
-    tags: ['building', 'factory', 'mill', 'plant', 'works', 'furnace'],
-    sym: ['Industry', 'Factory', 'Mill', 'Plant', 'Industrial', 'Furnace', 'Works'],
-  },
-  {
-    id: 'military', name: 'Military', group: 'Places',
-    d: ['M12 3 4 6v6c0 4.5 3.5 7.6 8 9 4.5-1.4 8-4.5 8-9V6l-8-3Z'],
-    f: ['M12 8l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 14l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4L12 8Z'],
-    tags: ['building', 'fort', 'base', 'armory', 'battlefield'],
-    sym: ['Military', 'Fort', 'Base', 'Armory', 'Battlefield', 'Bunker'],
-  },
-  {
-    id: 'cemetery', name: 'Cemetery', group: 'Places',
-    d: ['M6 21V9a6 6 0 0 1 12 0v12', 'M3 21h18', 'M12 8v7', 'M9 11h6'],
-    tags: ['grave', 'graveyard', 'burial', 'headstone', 'historic'],
-    sym: ['Cemetery', 'Grave', 'Graveyard', 'Burial', 'Tomb'],
-  },
-  {
-    id: 'barn', name: 'Barn / stable', group: 'Places',
-    f: [['M12 1.6 18.2 5.6 21.6 9.2v12.6H2.4V9.2L5.8 5.6ZM9.4 13.4h5.2v8.4H9.4Z', GLYPH.brick]],
-    tags: ['barn', 'stable', 'farm', 'horse', 'building'],
-    sym: ['Stable', 'Barn', 'Farm'],
-  },
-  {
-    id: 'cannon', name: 'Cannon', group: 'Places',
-    f: [['M5.6 6.4 20.6 2.2l1.2 4.2-15 4.2Z', GLYPH.ink], ['M2.2 11.2h19v2.6H2.2ZM7.6 13a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6Zm0 3.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Z', GLYPH.wood]],
-    tags: ['cannon', 'battlefield', 'artillery', 'civil war', 'historic'],
-    sym: ['Cannon', 'Artillery', 'Gun Emplacement'],
-  },
-  {
-    id: 'lighthouse', name: 'Lighthouse', group: 'Places',
-    d: ['M9 21l1.5-11h3L15 21', 'M8 10h8', 'M10 10V6h4v4', 'M6 21h12', 'M2.5 8h3.5', 'M18 8h3.5', 'M9.8 15.5h4.4'],
-    tags: ['building', 'beacon', 'light', 'water', 'coast'],
-    sym: ['Lighthouse', 'Light', 'Beacon'],
-  },
-
-  /* ---------------------------------------------------------------- ways */
-  {
-    id: 'museum', name: 'Museum', group: 'Places',
-    f: [['M12 1.8 23 8.2H1ZM3.4 9.8h2.8v9.2H3.4Zm4.8 0H11v9.2H8.2Zm4.8 0h2.8v9.2H13Zm4.8 0h2.8v9.2h-2.8Z', GLYPH.stone], ['M1.6 19.6h20.8v2.6H1.6Z', GLYPH.ink]],
-    tags: ['museum', 'gallery', 'exhibit', 'visitor center', 'historic'],
-    sym: ['Museum', 'Interpretive Exhibit', 'Gallery', 'Exhibit'],
-  },
-  {
-    id: 'monument', name: 'Monument', group: 'Places',
-    f: [['M12 1.4 14.9 6.6V17H9.1V6.6Z', GLYPH.stone], ['M6.8 17.8h10.4v1.8H6.8ZM4.4 20.2h15.2v2.2H4.4Z', GLYPH.ink]],
-    tags: ['monument', 'obelisk', 'memorial', 'statue', 'historic'],
-    sym: ['Monument', 'Memorial', 'Statue'],
-  },
-  {
-    id: 'covered-bridge', name: 'Covered bridge', group: 'Ways',
-    f: [['M1.4 10.4 12 3.6l10.6 6.8-1.4 2.2L12 6.6l-9.2 6ZM3.6 11.8h16.8v7.4H3.6Zm5 2.2v5.2h6.8V14Z', GLYPH.brick], ['M1.6 19.4c4.6 1.6 16.2 1.6 20.8 0v2.8c-4.6 1.6-16.2 1.6-20.8 0Z', GLYPH.water]],
-    tags: ['bridge', 'crossing', 'historic', 'timber', 'kissing bridge'],
-    sym: ['Covered Bridge'],
-  },
-  {
-    id: 'canal', name: 'Canal / lock', group: 'Ways',
-    d: ['M4 3v18', 'M20 3v18', 'M4 9l8 4 8-4', 'M7 17c1.7 1.2 3.3 1.2 5 0s3.3-1.2 5 0'],
-    tags: ['water', 'lock', 'towpath', 'aqueduct', 'navigation'],
-    sym: ['Canal', 'Lock', 'Canal Lock', 'Aqueduct'],
-  },
-  {
-    id: 'dam', name: 'Dam', group: 'Ways',
-    d: ['M3 21V5h5l4 16H3Z', 'M14 21h7', 'M13 10c2.5 1.5 5.5 1.5 8 0', 'M13 15c2.5 1.5 5.5 1.5 8 0'],
-    tags: ['water', 'reservoir', 'spillway', 'impoundment'],
-    sym: ['Dam', 'Reservoir', 'Spillway'],
-  },
-  {
-    id: 'bus', name: 'Bus stop', group: 'Ways',
-    f: [['M3.2 3.4h17.6v13.4H3.2Zm2.4 2.4v5.4h12.8V5.8Z', GLYPH.warn], ['M6.8 16.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Zm10.4 0a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2ZM5.6 12.8h3.2v2.2H5.6Zm9.6 0h3.2v2.2h-3.2Z', GLYPH.ink]],
-    tags: ['bus', 'stop', 'transit', 'coach', 'shuttle'],
-    sym: ['Bus Stop', 'Bus', 'Shuttle', 'Transit'],
-  },
-  {
-    id: 'ev', name: 'EV charging', group: 'Ways',
-    f: [['M5.6 3.6a3 3 0 0 1 3-3h6.8a3 3 0 0 1 3 3v18.8H5.6Z', GLYPH.ink], ['M13.4 5.4H9.8l-2.6 6.6h2.8l-.9 4.8 5-7.2h-3Z', GLYPH.spark]],
-    tags: ['ev', 'electric', 'charging', 'charger', 'car'],
-    sym: ['Electric Car Charging', 'EV Charging', 'Charging Station'],
-  },
-  {
-    id: 'airport', name: 'Airfield', group: 'Ways',
+    id: 'airport', name: 'Airfield', group: 'Transportation',
     f: [['M12 1.4c1.1 0 2 1.3 2 3v4.9l8.4 5v2.7L14 14.4v4.8l2.6 2v1.9L12 21.7l-4.6 1.4v-1.9l2.6-2v-4.8l-8.4 2.6v-2.7l8.4-5V4.4c0-1.7.9-3 2-3Z', GLYPH.stoneDark]],
     tags: ['airport', 'airfield', 'airstrip', 'plane', 'landing'],
     sym: ['Airport', 'Airfield', 'Airstrip', 'Sea Plane'],
   },
   {
-    id: 'railroad', name: 'Railroad', group: 'Ways',
+    id: 'bridge', name: 'Bridge', group: 'Transportation', also: ['Getting there'],
+    d: ['M2 9h20', 'M3 9v10', 'M21 9v10', 'M3 15c4.5-5 13.5-5 18 0'],
+    tags: ['crossing', 'span', 'trestle', 'viaduct'],
+    sym: ['Bridge', 'Trestle Bridge', 'Truss'],
+  },
+  {
+    id: 'covered-bridge', name: 'Covered bridge', group: 'Transportation',
+    f: [['M1.4 10.4 12 3.6l10.6 6.8-1.4 2.2L12 6.6l-9.2 6ZM3.6 11.8h16.8v7.4H3.6Zm5 2.2v5.2h6.8V14Z', GLYPH.brick], ['M1.6 19.4c4.6 1.6 16.2 1.6 20.8 0v2.8c-4.6 1.6-16.2 1.6-20.8 0Z', GLYPH.water]],
+    tags: ['bridge', 'crossing', 'historic', 'timber', 'kissing bridge'],
+    sym: ['Covered Bridge'],
+  },
+  {
+    id: 'ferry', name: 'Ferry', group: 'Transportation',
+    f: [['M1.6 18.8c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.2c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M2.4 12.6h19.2l-2.4 5.4H4.8Zm4.4-8.4h8.4v2.8h2.4v4.2H6.8V7h2.2V4.2Zm2.2 2.8h4V6.4h-4Z', GLYPH.wood]],
+    tags: ['ferry', 'crossing', 'boat', 'water'],
+    sym: ['Vehicle Ferry', 'Ferry', 'Passenger Ferry'],
+  },
+  {
+    id: 'ford', name: 'Ford', group: 'Transportation',
+    f: [['M1.4 9.4h21.2v5.2H1.4Z', GLYPH.wood], ['M8.6 1.4h6.8v21.2H8.6Zm1.4 3.6v1.6h4V5Zm0 4.4v1.6h4V9.4Zm0 4.4v1.6h4v-1.6Zm0 4.4v1.6h4V18Z', GLYPH.water]],
+    tags: ['water', 'crossing', 'creek', 'stream', 'river'],
+    sym: ['Ford', 'Crossing'],
+  },
+  {
+    id: 'railroad', name: 'Railroad', group: 'Transportation', also: ['Getting there'],
     d: ['M7 3v18', 'M17 3v18', 'M5 7h14', 'M5 12h14', 'M5 17h14'],
     tags: ['rail', 'railway', 'train', 'trestle', 'depot', 'grade', 'station', 'crossing', 'crossbuck'],
     sym: ['Railroad', 'Railway', 'Rail', 'Trestle', 'Track', 'Rail Station', 'Train Station', 'Depot',
       'Metro Station', 'Train', 'Station', 'Railroad Crossing', 'RR Xing', 'Grade Crossing', 'Crossbuck'],
   },
   {
-    id: 'road', name: 'Road', group: 'Ways',
+    id: 'road', name: 'Road', group: 'Transportation', also: ['Getting there'],
     d: ['M4 21 9 3h6l5 18', 'M12 6v3', 'M12 12v3', 'M12 18v3'],
-    tags: ['highway', 'byway', 'alignment', 'turnpike', 'route'],
-    sym: ['Road', 'Highway', 'Old Road', 'Alignment', 'Byway'],
+    tags: ['highway', 'byway', 'alignment', 'turnpike', 'route', 'portal', 'bore', 'underpass', 'tunnel', 'junction'],
+    sym: ['Road', 'Highway', 'Old Road', 'Alignment', 'Byway', 'Tunnel', 'Portal', 'Underpass', 'Junction',
+      'Intersection'],
+  },
+  /* ----------------------------------------------------------------- water */
+  {
+    id: 'paddle', name: 'Canoe / kayak', group: 'Water',
+    f: [['M1.4 10.6c1.2 5.8 5.2 8.8 10.6 8.8s9.4-3 10.6-8.8c-2.6 2.9-6.4 4.3-10.6 4.3S4 13.5 1.4 10.6Z', GLYPH.wood], ['M8.6 12.6 7.4 11.4 14.4 4.9 15.6 6.1ZM16 6.6 14 4.4 17.5 1.1 19.5 3.3Z', GLYPH.ink]],
+    tags: ['canoe', 'kayak', 'paddle', 'water', 'recreation'],
+    sym: ['Canoe Access', 'Kayaking', 'Canoe', 'Kayak', 'Paddling'],
   },
   {
-    id: 'tunnel', name: 'Tunnel', group: 'Ways',
-    d: ['M3 21V12a9 9 0 0 1 18 0v9', 'M2 21h20', 'M7 21v-8a5 5 0 0 1 10 0v8'],
-    tags: ['portal', 'bore', 'underpass', 'railroad'],
-    sym: ['Tunnel', 'Portal', 'Underpass'],
+    id: 'fishing', name: 'Fishing', group: 'Water',
+    f: [['M2.4 12c4.1-5.8 10.5-5.8 14.6 0-4.1 5.8-10.5 5.8-14.6 0ZM7.4 10.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM17.6 12 21.9 8.3c.4-.3 1.1 0 1.1.5v6.4c0 .5-.7.8-1.1.5Z', GLYPH.water]],
+    tags: ['fish', 'angling', 'pier', 'hatchery', 'ladder', 'water', 'recreation'],
+    sym: ['Fishing Area', 'Fishing', 'Fishing Pier', 'Fish Hatchery', 'Fish Ladder'],
+  },
+  {
+    id: 'geyser', name: 'Geyser', group: 'Water',
+    f: [['M8.8 17.6c-2.4-5.4-1.7-9.9 3.2-14.6 4.9 4.7 5.6 9.2 3.2 14.6Zm-4.2-.4c-1.2-2.8-.9-5.2.8-7.4 1 2.6.8 5-.8 7.4Zm14.8 0c1.2-2.8.9-5.2-.8-7.4-1 2.6-.8 5 .8 7.4Z', GLYPH.water], ['M2.4 21.8c0-2.9 4.3-4.5 9.6-4.5s9.6 1.6 9.6 4.5Z', GLYPH.stone]],
+    tags: ['geyser', 'thermal', 'water'],
+    sym: ['Geyser', 'Thermal'],
+  },
+  {
+    id: 'marina', name: 'Marina / boat launch', group: 'Water',
+    f: [['M1.6 18.8c3.2-1.4 5.9-1.4 9.1 0 3.2 1.4 6.7 1.4 10.9 0v3.2c-4.2 1.4-7.7 1.4-10.9 0-3.2-1.4-5.9-1.4-9.1 0Z', GLYPH.water], ['M12.8 1.6 19.4 13h-6.6Zm-1.6 3.6V13H5.6ZM3 14.6h18l-2.4 4.2H5.4Z', GLYPH.ink]],
+    tags: ['marina', 'harbor', 'dock', 'sail', 'boat', 'ramp', 'launch', 'water', 'recreation'],
+    sym: ['Marina', 'Harbor', 'Harbour', 'Dock', 'Sailing', 'Boat Launch', 'Boat Ramp', 'Boating', 'Boat'],
+  },
+  {
+    id: 'spring', name: 'Spring / hot spring', group: 'Water',
+    f: [['M3 13.6h18v2.8a4.8 4.8 0 0 1-4.8 4.8H7.8A4.8 4.8 0 0 1 3 16.4ZM5.2 15.6v.8a2.6 2.6 0 0 0 2.6 2.6h8.4a2.6 2.6 0 0 0 2.6-2.6v-.8Z', GLYPH.water], ['M12 2.2c2.3 3.1 3.5 5 3.5 6.6a3.5 3.5 0 0 1-7 0c0-1.6 1.2-3.5 3.5-6.6ZM11 9.6h2v4.2h-2Z', GLYPH.water]],
+    tags: ['water', 'seep', 'source', 'hot spring', 'thermal'],
+    sym: ['Spring', 'Hot Spring'],
+  },
+  {
+    id: 'swimming', name: 'Swimming', group: 'Water',
+    f: [['M1.6 16.4c3.2-1.5 5.9-1.5 9.1 0 3.2 1.5 6.7 1.5 10.9 0v3.4c-4.2 1.5-7.7 1.5-10.9 0-3.2-1.5-5.9-1.5-9.1 0Z', GLYPH.water], ['M7.4 4.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM3.6 12.2h9.6l6.6-5.4 1.6 1.9-7.6 6.2H3.6Z', GLYPH.ink]],
+    tags: ['swim', 'beach', 'water', 'recreation'],
+    sym: ['Swimming', 'Swim Area', 'Wading', 'Swim'],
+  },
+  {
+    id: 'water', name: 'Water source', group: 'Water',
+    f: [['M12 2.4c4.5 6 7 9.1 7 12a7 7 0 0 1-14 0c0-2.9 2.5-6 7-12ZM9.5 11.8a3.1 3.1 0 0 0 2.7 4.8 3.7 3.7 0 0 1-2.7-4.8Z', GLYPH.water]],
+    sym: ['Drinking Water', 'Water Source', 'Water'],
   },
   ...PARK_SIGNS,
 ];
@@ -843,7 +822,7 @@ export const ICON_SYNONYMS = {
  * does not work. A term matches a word it starts - so "build" finds
  * "building" and "rail" finds "railroad", and neither finds "trail".
  */
-const haystack = (icon) => [icon.id, icon.name, icon.group, ...(icon.tags || []), ...(icon.sym || [])]
+const haystack = (icon) => [icon.id, icon.name, icon.group, ...(icon.also || []), ...(icon.tags || []), ...(icon.sym || [])]
   .join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
@@ -878,10 +857,17 @@ export function searchPinIcons(query, icons = PIN_ICONS) {
 export function pinIconGroups() {
   const groups = new Map();
   for (const icon of PIN_ICONS) {
-    if (!groups.has(icon.group)) groups.set(icon.group, []);
-    groups.get(icon.group).push(icon);
+    for (const group of [icon.group, ...(icon.also || [])]) {
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(icon);
+    }
   }
-  return groups;
+  // Basic first, since the plain pin is where most people start; everything
+  // else A to Z, groups and the symbols in them, so a list of seventy is
+  // somewhere you can find your way by the alphabet.
+  const byName = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true });
+  const names = [...groups.keys()].sort((a, b) => (a === 'Basic' ? -1 : b === 'Basic' ? 1 : a.localeCompare(b, 'en')));
+  return new Map(names.map((name) => [name, groups.get(name).sort(byName)]));
 }
 
 /**
@@ -897,11 +883,22 @@ export function pinIconGroups() {
  */
 const plainName = (name) => String(name || '').trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
 
+/*
+ * Names that used to have a symbol of their own and are plain pins since 1.1.
+ *
+ * Held here rather than on the pin's own list so searching the picker for
+ * "school" does not offer the plain pin as if it were a school - but held,
+ * because without them the loose match below sends "House" to the
+ * lighthouse.
+ */
+const PLAIN_PIN_NAMES = ['House', 'Home', 'Residence', 'Farmhouse', 'School', 'Schoolhouse', 'College', 'University', 'Academy', 'Bus Stop', 'Bus', 'Shuttle', 'Transit'];
+
 const SYMBOL_LOOKUP = (() => {
   const lookup = new Map();
   for (const icon of PIN_ICONS) {
     for (const name of icon.sym || []) lookup.set(plainName(name), icon.id);
   }
+  for (const name of PLAIN_PIN_NAMES) lookup.set(plainName(name), DEFAULT_PIN_ICON);
   return lookup;
 })();
 
@@ -916,10 +913,10 @@ const SYMBOL_LOOKUP = (() => {
  */
 const EMOJI_ICONS = new Map([
   ['\u{1F3ED}', 'industry'],   // factory
-  ['\u{1F3E5}', 'hospital'],
-  ['\u{1F3E0}', 'house'],
+  ['\u{1F3E5}', 'firstaid'],
+  ['\u{1F3E0}', 'pin'],
   ['\u{26EA}', 'church'],
-  ['\u{1F3EB}', 'school'],
+  ['\u{1F3EB}', 'pin'],
   ['\u{1F309}', 'bridge'],
   ['\u{1F682}', 'railroad'],   // locomotive
   ['\u{1F6E4}', 'railroad'],   // railway track
@@ -930,7 +927,7 @@ const EMOJI_ICONS = new Map([
   ['\u{26FA}', 'tent'],
   ['\u{1F525}', 'campfire'],
   ['\u{1F3F0}', 'historic'],   // castle
-  ['\u{1F3DA}', 'abandoned'],  // derelict house
+  ['\u{1F3DA}', 'ruins'],      // derelict house
   ['\u{1F396}', 'military'],   // medal
   ['\u{1F6A7}', 'hazard'],
   ['\u{26F0}', 'peak'],
@@ -964,7 +961,7 @@ const TITLE_RULES = [
  * "Abandoned" meant it to be a covered bridge in the abandoned folder.
  */
 const FOLDER_RULES = [
-  { icon: 'abandoned', test: /\babandoned\b/i },
+  { icon: 'ruins', test: /\babandoned\b/i },
 ];
 
 const firstRule = (rules, text) => (text

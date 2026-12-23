@@ -854,7 +854,7 @@ test('import: the folder has a say in the symbol, but only over silence', () => 
     { ...waypoint('Bennett Mill CB', -86), properties: { kind: 'waypoint', name: 'Bennett Mill CB', icon: 'covered-bridge' } },
   ]);
   assert.deepEqual(store.get(folder.id).items.map((item) => item.feature.properties.icon),
-    ['abandoned', 'ford', 'covered-bridge']);
+    ['ruins', 'ford', 'covered-bridge']);
 });
 
 test('import: a folder that says nothing leaves a pin with no symbol', () => {

@@ -3,7 +3,7 @@
  * viewer and the catalogue both display.
  */
 
-import { iconForSymbol, iconForTitle, PIN_ICONS } from './pin-icons.js';
+import { iconForSymbol, iconForTitle, PIN_ICONS, resolvePinIconId } from './pin-icons.js';
 import { parseGPX, looksLikeGPX } from './gpx.js';
 import { parseKML, looksLikeKML } from './kml.js';
 import { extractKMLFromKMZ } from './kmz.js';
@@ -289,7 +289,11 @@ function adoptForeignProperties(props) {
     const found = text(props.sym, props['marker-symbol']);
     if (found) props.symbol = found;
   }
-  if (typeof props.icon === 'string' && props.icon && !KNOWN_PIN_IDS.has(props.icon)) {
+  // An id this app once had and has since folded into another is still ours:
+  // a file exported before 1.1 says "mine", and that is the industrial pin.
+  if (typeof props.icon === 'string' && props.icon && KNOWN_PIN_IDS.has(resolvePinIconId(props.icon))) {
+    props.icon = resolvePinIconId(props.icon);
+  } else if (typeof props.icon === 'string' && props.icon) {
     // A URL names its symbol in the last path segment: .../fire-lookout.png
     const bare = props.icon.split('/').pop().replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
     if (!props.symbol) props.symbol = bare;

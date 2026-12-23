@@ -42,13 +42,14 @@ test('pins: the names Gaia and people use land on the right picture', () => {
   const expect = {
     'fire-lookout': 'tower', 'Fire Tower': 'tower', 'lookout tower': 'tower',
     bridge: 'bridge', 'covered bridge': 'covered-bridge', 'covered-bridge': 'covered-bridge',
-    'ghost-town': 'ruins', 'Ghost Town': 'ruins', abandoned: 'abandoned',
-    hospital: 'hospital', house: 'house', factory: 'industry', industry: 'industry',
-    military: 'military', school: 'school', church: 'church', cemetery: 'cemetery',
-    lighthouse: 'lighthouse', canal: 'canal', lock: 'canal', dam: 'dam',
-    railroad: 'railroad', train: 'railroad', road: 'road', tunnel: 'tunnel',
-    waterfall: 'waterfall', falls: 'waterfall', scenic: 'viewpoint', hiking: 'trailhead',
-    water: 'water', campground: 'tent',
+    'ghost-town': 'ruins', 'Ghost Town': 'ruins', abandoned: 'ruins',
+    hospital: 'firstaid', house: 'pin', factory: 'industry', industry: 'industry', mine: 'industry',
+    military: 'military', cannon: 'military', school: 'pin', church: 'church', cemetery: 'cemetery',
+    lighthouse: 'lighthouse', canal: 'dam', lock: 'dam', dam: 'dam',
+    railroad: 'railroad', train: 'railroad', road: 'road', tunnel: 'road',
+    waterfall: 'waterfall', falls: 'waterfall', scenic: 'viewpoint', hiking: 'hiking', trailhead: 'trailhead',
+    water: 'water', campground: 'tent', 'hot spring': 'spring', geyser: 'geyser',
+    telephone: 'signal', 'wi-fi': 'signal', 'cell tower': 'signal', motorcycle: 'nps-motor-bike-trail',
   };
   for (const [name, id] of Object.entries(expect)) {
     assert.equal(iconForSymbol(name), id, `"${name}" should be ${id}`);
@@ -73,7 +74,7 @@ test('pins: the interface draws a symbol in one color, with light detail cut out
   const charger = pinIconSVG('ev');
   assert.match(charger, /<mask/, 'the bolt on the charger is cut out');
   assert.notEqual(pinIconSVG('ev').match(/pin-cut-\d+/)[0], charger.match(/pin-cut-\d+/)[0], 'two copies never share a mask');
-  assert.ok(!pinIconSVG('house').includes('<mask'), 'a symbol with nothing to cut out has no mask');
+  assert.ok(!pinIconSVG('church').includes('<mask'), 'a symbol with nothing to cut out has no mask');
   assert.ok(isKnockout(GLYPH.shell) && isKnockout(GLYPH.spark) && isKnockout(GLYPH.white));
   assert.ok(!isKnockout(GLYPH.ember) && !isKnockout(GLYPH.wood) && !isKnockout(null));
 });
@@ -100,41 +101,48 @@ test('pins: the ring is the pin\'s own colour, else ink', () => {
 });
 
 /*
- * The park signs: every NPS symbol arrives as a pin of its own, prefixed so
- * it cannot shadow a drawn icon a saved pin already names, and marked with
- * the 22-unit grid it was drawn on so it is centred rather than cornered.
+ * The park signs: since 1.1 every one the picker offered is folded into a
+ * drawn symbol but Motor bike trail, which nothing drawn covers. It keeps its
+ * prefix, so it cannot shadow a drawn icon, and the 22-unit grid it was drawn
+ * on, so it is centred rather than cornered - and sits under the heading its
+ * library group became.
  */
-test('pins: the park signs are in the picker, prefixed and on their grid', () => {
+test('pins: the one park sign left is prefixed, on its grid, and filed under Activities', () => {
   const signs = PIN_ICONS.filter((icon) => icon.sign);
-  assert.ok(signs.length >= 10, `${signs.length} park signs`);
-  for (const icon of signs) {
-    assert.match(icon.id, /^nps-[a-z0-9-]+$/);
-    assert.equal(icon.grid, 22);
-    assert.ok(icon.f.length > 0, `${icon.id} has no fills`);
-  }
-  for (const wanted of ['nps-post-office', 'nps-golfing', 'nps-library', 'nps-tidepooling', 'nps-snowmobile-trail', 'nps-amphitheater']) {
-    assert.ok(signs.some((icon) => icon.id === wanted), `${wanted} missing`);
+  assert.deepEqual(signs.map((icon) => icon.id), ['nps-motor-bike-trail']);
+  const [bike] = signs;
+  assert.equal(bike.grid, 22);
+  assert.ok(bike.f.length > 0);
+  assert.equal(bike.group, 'Activities');
+  for (const id of ['nps-post-office', 'nps-golfing', 'nps-library', 'nps-tidepooling', 'nps-snowmobile-trail', 'nps-amphitheater']) {
+    assert.ok(!PIN_ICONS.some((icon) => icon.id === id), `${id} is still in the picker`);
+    assert.ok(PIN_ICONS.some((icon) => icon.id === resolvePinIconId(id)), `${id} leads nowhere`);
   }
 });
 
 /*
- * A hundred and seventy symbols in one flat list is a wall. Every sign lands
- * in one of the headings the drawn set already uses, and the ones that are
- * plainly a pastime are under Recreation rather than filed with the buildings.
+ * The picker is read top to bottom, so its order is the one a person finds
+ * their way by: Basic first, where most pins start, then every group A to Z,
+ * and the symbols in each A to Z. A symbol that belongs in two groups is in
+ * both, not left for the reader to guess which.
  */
-test('pins: park signs are filed under the same headings as the drawn set', () => {
+test('pins: Basic first, then groups and symbols A to Z, with shared symbols in each group', () => {
   const groups = pinIconGroups();
-  assert.ok(!groups.has('Park signs'), 'the flat list is gone');
-  assert.ok(groups.has('Recreation'), 'there is somewhere for golf and skiing to live');
-
-  const groupOf = (id) => PIN_ICONS.find((icon) => icon.id === id)?.group;
-  assert.equal(groupOf('nps-golfing'), 'Recreation');
-  assert.equal(groupOf('nps-snowmobile-trail'), 'Recreation');
-  assert.equal(groupOf('nps-tidepooling'), 'Water', 'tidepools are water, wherever the picture came from');
-  assert.equal(groupOf('waterfall'), 'Water');
-
-  // And nothing is left in a heading of its own by accident.
-  for (const [name, icons] of groups) assert.ok(icons.length >= 3, `${name} holds only ${icons.length}`);
+  assert.deepEqual([...groups.keys()], ['Basic', 'Activities', 'Camp & stay', 'Getting there',
+    'History & buildings', 'Scenery & nature', 'Services', 'Transportation', 'Water']);
+  for (const [name, icons] of groups) {
+    const names = icons.map((icon) => icon.name);
+    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), `${name} is out of order`);
+    assert.ok(icons.length >= 3, `${name} holds only ${icons.length}`);
+  }
+  const ids = (group) => groups.get(group).map((icon) => icon.id);
+  for (const shared of ['road', 'bridge', 'railroad']) {
+    assert.ok(ids('Transportation').includes(shared) && ids('Getting there').includes(shared), `${shared} is in both`);
+  }
+  assert.ok(ids('Activities').includes('hiking') && ids('Activities').includes('nps-motor-bike-trail'));
+  assert.equal(PIN_ICONS.length, 72, 'the 1.1 set');
+  // Searching lists a shared symbol once.
+  assert.equal(searchPinIcons('road').filter((icon) => icon.id === 'road').length, 1);
 });
 
 /*
@@ -146,13 +154,17 @@ test('pins: searching finds symbols by the word a person would type', () => {
   const ids = (query) => searchPinIcons(query).map((icon) => icon.id);
 
   const buildings = ids('building');
-  for (const wanted of ['house', 'church', 'school', 'hospital', 'industry', 'abandoned']) {
+  for (const wanted of ['church', 'industry', 'military', 'barn', 'ruins', 'lighthouse']) {
     assert.ok(buildings.includes(wanted), `"building" should find ${wanted}`);
   }
   assert.ok(ids('abandoned').includes('ruins'), 'a ghost town is abandoned');
   assert.deepEqual(ids('covered bridge'), ['covered-bridge'], 'both words have to match');
   assert.ok(ids('fire lookout').includes('tower'));
-  assert.ok(ids('golf').includes('nps-golfing'));
+  assert.ok(ids('motorcycle').includes('nps-motor-bike-trail'));
+  assert.ok(ids('heritage').includes('military') && ids('heritage').includes('industry'));
+  assert.ok(ids('telephone').includes('signal') && ids('wifi').includes('signal'), 'one symbol for a signal of any kind');
+  assert.ok(ids('hot spring').includes('spring'));
+  assert.ok(!ids('school').includes('pin'), 'a name that became a plain pin does not make the plain pin a school');
   assert.deepEqual(ids('xyzzy'), []);
   assert.deepEqual(searchPinIcons(''), [], 'an empty query is not a match-everything');
 });
@@ -169,18 +181,32 @@ test('pins: a search term matches a word it starts, not any substring', () => {
 });
 
 /*
- * There were two: a storefront for "abandoned business" and a crossed-out
- * building. Nobody standing in front of a shut place decides which it is, so
- * there is one - and the pins that already named the other still find it.
+ * There were two abandoned pins, then one, and since 1.1 it is the ghost
+ * town / ruins: nobody standing in front of a shut place decides which it is.
+ * The pins and files that named either still find it.
  */
-test('pins: the abandoned business and the abandoned building are one pin', () => {
-  assert.equal(PIN_ICONS.filter((icon) => /^abandoned/.test(icon.id)).length, 1);
-  assert.equal(iconForSymbol('Abandoned Building'), 'abandoned');
-  assert.equal(iconForSymbol('Abandoned Business'), 'abandoned');
-  assert.equal(iconForSymbol('abandoned'), 'abandoned');
-  // A pin saved when there were two keeps its meaning.
-  assert.equal(getPinIcon('abandoned-building').id, 'abandoned');
-  assert.ok(searchPinIcons('building').map((icon) => icon.id).includes('abandoned'));
+test('pins: an abandoned place is a ghost town / ruins', () => {
+  assert.equal(PIN_ICONS.filter((icon) => /^abandoned/.test(icon.id)).length, 0);
+  assert.equal(iconForSymbol('Abandoned Building'), 'ruins');
+  assert.equal(iconForSymbol('Abandoned Business'), 'ruins');
+  assert.equal(iconForSymbol('abandoned'), 'ruins');
+  assert.equal(iconForSymbol('emoji-\u{1F3DA}'), 'ruins', 'the derelict-house emoji too');
+  // Pins saved when there were two, and when there was one, keep their meaning.
+  assert.equal(getPinIcon('abandoned-building').id, 'ruins');
+  assert.equal(getPinIcon('abandoned').id, 'ruins');
+  assert.ok(searchPinIcons('building').map((icon) => icon.id).includes('ruins'));
+});
+
+/*
+ * A house, a school, a bus stop: names that had a symbol and are plain pins
+ * since 1.1. They have to land on the plain pin on purpose - the loose match
+ * would otherwise send "House" to the lighthouse.
+ */
+test('pins: a name whose symbol became a plain pin lands on the plain pin', () => {
+  for (const name of ['House', 'Home', 'Farmhouse', 'School', 'Bus Stop']) {
+    assert.equal(iconForSymbol(name), DEFAULT_PIN_ICON, `"${name}"`);
+  }
+  assert.equal(iconForSymbol('Lighthouse'), 'lighthouse', 'and the lighthouse is still the lighthouse');
 });
 
 /*
@@ -211,8 +237,8 @@ test('pins: a coloured path draws in its colour, and the rest stay ink', () => {
   assert.ok(pinIconSVG('hazard', { colors: true }).includes(GLYPH.warn), 'a coloured stroke keeps its colour too');
   // An uncoloured glyph is untouched: no colour named at all, so it inherits
   // whatever the surrounding text colour is.
-  const house = pinIconSVG('house', { colors: true });
-  assert.ok(!house.includes('stroke="#') && !house.includes('fill="#'), 'an ink glyph names no colour');
+  const church = pinIconSVG('church', { colors: true });
+  assert.ok(!church.includes('stroke="#') && !church.includes('fill="#'), 'an ink glyph names no colour');
 });
 
 /*
@@ -247,9 +273,8 @@ test('pins: an illustrated symbol is filled shapes, all in the palette', () => {
 const DRAWN = ['tower', 'waterfall', 'forest', 'cabin', 'tent', 'campfire', 'camper',
   'picnic', 'lodging', 'water', 'spring', 'ford', 'fishing', 'covered-bridge', 'peak', 'wildlife',
   'paddle', 'swimming', 'geyser', 'bicycle', 'horse', 'climbing', 'stars', 'museum',
-  'monument', 'marina', 'ferry', 'bird', 'flower', 'food', 'phone',
-  'wifi', 'airport', 'beach', 'shipwreck', 'ski', 'playground',
-  'barn', 'cannon', 'bus', 'ev'];
+  'monument', 'marina', 'ferry', 'bird', 'flower', 'food', 'hiking',
+  'airport', 'beach', 'shipwreck', 'ski', 'barn', 'ev'];
 
 test('pins: a drawn symbol is one colour with its detail cut out', () => {
   const SHADED = [['wood', 'woodDark'], ['leaf', 'leafDark'], ['water', 'waterDeep'],
@@ -285,7 +310,12 @@ test('pins: every retired icon leads to one still in the picker', () => {
     'rockfall', 'obstacle', 'steep', 'nps-rattlesnakes', 'nps-visitor-center', 'nps-entrance-station',
     'nps-fishing-pier', 'nps-fish-hatchery', 'nps-fish-ladder', 'nps-sledding', 'nps-ice-skating',
     'nps-towing', 'nps-boat-launch', 'nps-rr-xing', 'nps-bear-viewing', 'nps-construction',
-    'nps-falling-rocks', 'nps-rail-station'];
+    'nps-falling-rocks', 'nps-rail-station',
+    // 1.1
+    'mine', 'cannon', 'canal', 'abandoned', 'house', 'school', 'playground', 'tunnel', 'junction', 'bus',
+    'air', 'phone', 'wifi', 'hospital', 'nps-whale-viewing', 'nps-tidepooling', 'nps-stagecoach-rides',
+    'nps-amphitheater', 'nps-library', 'nps-post-office', 'nps-theater', 'nps-golfing', 'nps-hunting',
+    'nps-rock-collecting', 'nps-snowmobile-trail', 'nps-sign'];
   for (const id of retired) {
     assert.ok(!live.has(id), `${id} is still in the picker`);
     assert.ok(live.has(resolvePinIconId(id)), `${id} resolves to ${resolvePinIconId(id)}, which is not in the picker`);
@@ -296,7 +326,8 @@ test('pins: every retired icon leads to one still in the picker', () => {
   assert.equal(resolvePinIconId('bear'), 'wildlife');
   assert.equal(resolvePinIconId('steep'), 'hazard');
   for (const name of ['Boat Ramp', 'Train Station', 'Railroad Crossing', 'Falling Rocks', 'Road Work',
-    'Bear', 'Crosshair', 'Scenic View', 'Fishing Pier', 'Towing']) {
+    'Bear', 'Crosshair', 'Scenic View', 'Fishing Pier', 'Towing',
+    'Hospital', 'Mine', 'Telephone', 'Wi-Fi', 'Tunnel', 'Junction', 'Cannon', 'Canal', 'Playground', 'Air', 'House']) {
     const id = iconForSymbol(name);
     assert.ok(id && live.has(id), `"${name}" lands on ${id}`);
   }

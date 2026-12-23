@@ -368,6 +368,19 @@ test('geojson: a pin id this app already knows is left exactly alone', async () 
   assert.equal(props.description, 'kept');
 });
 
+test('geojson: a pin id this app folded into another arrives as the one it became', async () => {
+  const doc = await parseMapFile(JSON.stringify({
+    type: 'FeatureCollection', features: [
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { name: 'Black Diamond', icon: 'mine' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 0] }, properties: { name: 'Old Pike', icon: 'tunnel' } },
+    ],
+  }), 'before-1.1.geojson');
+  const [mine, tunnel] = doc.geojson.features.map((feature) => feature.properties);
+  assert.equal(mine.icon, 'industry', 'a mine is industrial heritage now');
+  assert.equal(tunnel.icon, 'road');
+  assert.equal(mine.symbol, undefined, 'and it is still our id, not a name to guess from');
+});
+
 /*
  * A symbol name is matched by the alias that explains most of it. "Fire
  * lookout" went to the campfire because "fire" came first in the table; the

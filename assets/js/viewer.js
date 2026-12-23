@@ -8698,12 +8698,13 @@ function showDropPin(position, { name = '' } = {}) {
   });
   const symbolChoice = (choice) => el('button', {
     class: `drop-pin-symbol-choice${choice.id === resolvePinIconId(feature.properties.icon) ? ' is-on' : ''}`,
-    type: 'button', title: choice.name, 'aria-label': choice.name,
+    type: 'button', title: choice.name, 'aria-label': choice.name, dataset: { icon: choice.id },
     html: pinIconSVG(choice.id, { size: 19 }),
-    onclick: (event) => {
+    onclick: () => {
       feature.properties.icon = choice.id;
+      // By symbol, not by button: a road is listed under two groups.
       for (const node of symbolGrid.querySelectorAll('.drop-pin-symbol-choice')) {
-        node.classList.toggle('is-on', node === event.currentTarget);
+        node.classList.toggle('is-on', node.dataset.icon === choice.id);
       }
       paintSymbol();
       symbolGrid.hidden = true;

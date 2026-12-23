@@ -1249,10 +1249,9 @@ await page.waitForTimeout(400);
 check('and it can be deleted again', (await folderIds()).includes(child), false);
 
 /*
- * The symbol picker searches, because there are a hundred and seventy of them
- * now and a grid that size cannot be scanned. What is checked is the word a
- * person would actually type: "building" has to bring back the house and the
- * church, whose names do not contain it.
+ * The symbol picker searches, because seventy-odd symbols is still a lot to
+ * scan. What is checked is the word a person would actually type: "building"
+ * has to bring back the church and the museum, whose names do not contain it.
  */
 await page.locator('#folder-list .folder-menu-button').first().click();
 await page.waitForTimeout(300);
@@ -1267,7 +1266,7 @@ const buildingSearch = await page.evaluate(() => ({
 }));
 check('a search says how many it found', /matches$/.test(buildingSearch.heading || ''), true);
 check('and finds buildings whose names are not "building"',
-  ['House', 'Church', 'School', 'Hospital'].every((name) => buildingSearch.names.includes(name)), true);
+  ['Church', 'Museum', 'Industrial heritage', 'Lighthouse'].every((name) => buildingSearch.names.includes(name)), true);
 await page.fill('.style-editor .icon-search', 'xyzzy');
 await page.waitForTimeout(200);
 check('a query that matches nothing says so',
@@ -4538,13 +4537,18 @@ check('the symbol list draws each symbol beside its name', await page.evaluate((
   const rows = [...document.querySelectorAll('.popup-edit .symbol-option')];
   return rows.length > 20 && rows.every((row) => row.querySelector('.symbol-disc svg') && row.textContent.trim());
 }), true);
+check('it lists Basic first, then every group A to Z', await page.evaluate(() =>
+  [...document.querySelectorAll('.popup-edit .symbol-group')].map((node) => node.textContent.trim()).join(' | ')),
+  'Basic | Activities | Camp & stay | Getting there | History & buildings | Scenery & nature | Services | Transportation | Water');
+check('with Road under both Getting there and Transportation',
+  await page.locator('.popup-edit .symbol-option', { hasText: /^Road$/ }).count(), 2);
 check('and while it is open it is the card, not a tower above it',
   await page.locator('.popup-edit-name').isVisible(), false);
 await page.locator('.popup-edit .symbol-search').fill('spring');
 await page.waitForTimeout(150);
-await page.locator('.popup-edit .symbol-option', { hasText: /^Spring$/ }).first().click();
+await page.locator('.popup-edit .symbol-option', { hasText: /^Spring \/ hot spring$/ }).first().click();
 await page.waitForTimeout(150);
-check('and picking one shows it on the button', await page.locator('.popup-edit .symbol-pick-name').textContent(), 'Spring');
+check('and picking one shows it on the button', await page.locator('.popup-edit .symbol-pick-name').textContent(), 'Spring / hot spring');
 check('with the rest of the card back', await page.locator('.popup-edit-name').isVisible(), true);
 await page.locator('.popup-edit-name').fill('Renamed on the map');
 await page.locator('.popup-edit button', { hasText: 'Save' }).click();
