@@ -452,12 +452,33 @@ const wmsLegend = (endpoint, layer, options = LEGEND_OPTIONS) => `${endpoint}?se
 const wmsLegendScale = (endpoint, layer) => `${endpoint}?service=WMS&version=1.3.0`
   + `&request=GetLegendGraphic&layer=${layer}&format=application/json`;
 
-const ndfdLayer = (layer) => ({
+/*
+ * The value at one point, from the same layer.
+ *
+ * `{bbox}` is filled with a tiny box round the middle of the map by
+ * lib/forecast-reading.js, which also knows WMS 1.3.0 wants latitude first in
+ * EPSG:4326. Measured answering JSON with CORS for the app's own origin.
+ */
+const wmsPoint = (endpoint, layer) => `${endpoint}?service=WMS&version=1.3.0&request=GetFeatureInfo`
+  + `&layers=${layer}&query_layers=${layer}&styles=&crs=EPSG:4326&bbox={bbox}`
+  + '&width=3&height=3&i=1&j=1&info_format=application/json&feature_count=1';
+
+/*
+ * Where the forecast grid has values. Outside it the service still answers,
+ * with a zero - so a point in the Atlantic reads 0°F, which is a confident
+ * wrong number. The readout is left off outside the lower 48 instead.
+ */
+const NDFD_BOUNDS = [-125.5, 24, -66.5, 49.6];
+
+const ndfdLayer = (layer, reading = {}) => ({
   tiles: [wmsTile(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`)],
   // `legendScale`, not `legendJSON`: that name is already the ArcGIS form,
   // which is an object naming a sublayer. Two different services, two
   // different shapes, and one name over both is how the wrong key gets drawn.
   legendScale: wmsLegendScale(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`),
+  // The number under the middle of the map, said beside the scale. Zoomed in
+  // to a trailhead the grid is one flat tint, and this is what says what it is.
+  reading: { url: wmsPoint(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`), bounds: NDFD_BOUNDS, ...reading },
 });
 /** USGS structures — one sublayer per kind of place, which is why it is here. */
 const USGS_STRUCTURES = 'https://carto.nationalmap.gov/arcgis/rest/services/structures/MapServer';
@@ -1665,7 +1686,7 @@ export const OVERLAYS = [
     scaleUnit: '% of sky covered',
     name: 'Cloud cover',
     description: 'Forecast sky cover.',
-    ...ndfdLayer('sky'),
+    ...ndfdLayer('sky', { suffix: '%' }),
     tileSize: 256,
     maxzoom: 12,
     opacity: 0.5,
@@ -1681,7 +1702,7 @@ export const OVERLAYS = [
     // The National Weather Service's own GeoServer rather than nowCOAST, which
     // publishes the same NDFD grid: its legend honours the horizontal layout
     // and nowCOAST's does not, so this way the whole group's keys match.
-    ...ndfdLayer('temp'),
+    ...ndfdLayer('temp', { suffix: '°F' }),
     tileSize: 256,
     maxzoom: 12,
     opacity: 0.5,
@@ -1694,7 +1715,7 @@ export const OVERLAYS = [
     scaleUnit: 'Knots',
     name: 'Wind speed',
     description: 'Forecast sustained wind. Gusts run higher.',
-    ...ndfdLayer('wspd'),
+    ...ndfdLayer('wspd', { suffix: ' knots' }),
     tileSize: 256,
     maxzoom: 12,
     opacity: 0.5,
@@ -1707,7 +1728,7 @@ export const OVERLAYS = [
     scaleUnit: '% chance',
     name: 'Chance of rain',
     description: 'Probability of precipitation over the next 12 hours.',
-    ...ndfdLayer('pop12'),
+    ...ndfdLayer('pop12', { suffix: '%' }),
     tileSize: 256,
     maxzoom: 12,
     opacity: 0.5,
@@ -1721,7 +1742,7 @@ export const OVERLAYS = [
     name: 'Forecast snowfall',
     description: 'Forecast snow for the next forecast period.',
     seasonal: true,
-    ...ndfdLayer('snow'),
+    ...ndfdLayer('snow', { suffix: ' in', decimals: 1, none: 'None' }),
     tileSize: 256,
     maxzoom: 12,
     opacity: 0.6,
@@ -1912,13 +1933,69 @@ export const OVERLAYS = [
     id: 'trails-hiking',
     group: 'Routes',
     name: 'Hiking routes',
-    description: 'Waymarked hiking and long-distance routes.',
+    // Routes, not trails: a route is a named, signed way that somebody has
+    // mapped as one in OpenStreetMap. Most local trails are not, and draw
+    // nothing here; Forest Service trails covers the national forests.
+    description: 'Signed hiking routes mapped in OpenStreetMap, such as long-distance trails.',
     tiles: ['https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png'],
     tileSize: 256,
     maxzoom: 18,
     opacity: 0.9,
     enabled: false,
     attribution: `${OSM_ATTRIBUTION}, routes by <a href="https://hiking.waymarkedtrails.org/">Waymarked Trails</a> (CC-BY-SA)`,
+  },
+  {
+    /*
+     * The trails the Forest Service maintains, by name.
+     *
+     * Asked for after the hiking routes showed nothing at Seneca Rocks, whose
+     * trails are all Forest Service trails. Waymarked Trails draws routes - a
+     * named, signed relation in OpenStreetMap - and an ordinary trail is not
+     * one, so most national forest trails never reach that layer. It is also
+     * a picture, and a picture cannot be labeled. This is the agency's own
+     * trail table: every National Forest System trail, with its name and
+     * number, fetched for the view and drawn with the name along the line.
+     *
+     * The names arrive in capitals (SENECA ROCKS TRAIL) and are put into
+     * ordinary case as they arrive - see `titleCase` in the query block.
+     * Measured: 29 trails round Seneca Rocks in 22 KB, answered in 0.15 s,
+     * CORS open to the app.
+     */
+    id: 'usfs-trails',
+    group: 'Routes',
+    name: 'Forest Service trails',
+    description: 'Every National Forest System trail, with its name and number. Source: USDA Forest Service',
+    query: {
+      url: 'https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query'
+        + '?where=1%3D1&geometry={bbox}&geometryType=esriGeometryEnvelope&inSR=4326'
+        + '&spatialRel=esriSpatialRelIntersects'
+        + '&outFields=trail_name%2Ctrail_no%2Ctrail_class'
+        + '&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0002&resultRecordCount=300&f=geojson',
+      minzoom: 10,
+      trail: true,
+      color: '#2E7D32',
+      label: 'trail_name',
+      titleCase: ['trail_name'],
+      // The card under a tap: the name is its heading, these are the rows.
+      // Length is left out on purpose - the table holds segments, and one
+      // segment's length is not the trail's.
+      fields: {
+        trail_no: { label: 'Trail number' },
+        trail_class: {
+          label: 'Trail class',
+          values: {
+            1: 'Class 1, minimally developed',
+            2: 'Class 2, moderately developed',
+            3: 'Class 3, developed',
+            4: 'Class 4, highly developed',
+            5: 'Class 5, fully developed',
+          },
+        },
+      },
+    },
+    opacity: 0.9,
+    enabled: false,
+    attribution: 'Trails © <a href="https://www.fs.usda.gov/">USDA Forest Service</a>',
   },
   {
     id: 'trails-cycling',

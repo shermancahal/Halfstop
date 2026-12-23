@@ -19,6 +19,7 @@ import {
   overlayLinks, styleFor, styleHasGlyphs, styleFont, labelExpression, viewNeedsFetch,
   engineFor, schemaFor, sourceNoteFor,
 } from './lib/engine.js';
+import { insideBounds, readingText, readingURL, titleCase } from './lib/forecast-reading.js';
 import { loadCatalog, findMap } from './lib/catalog.js';
 import { parseMapFile, linePositions, findLinkSpans } from './lib/parse.js';
 import { looksLikeGoogleList, readGoogleList, lookupPlaces, listDocument, placedAt } from './lib/google-list.js';
@@ -1094,6 +1095,7 @@ async function main() {
   keepAppLayersAlive();
   trackShieldState();
   trackQueryOverlays();
+  trackReadings();
   trackSkyScale();
   trackNearestWaypoints();
   // A Mapbox vector style starts without our overlays; the raster path bakes
@@ -2859,6 +2861,7 @@ function renderScaleStrip() {
   const ids = showing.map((overlay) => overlay.id).join(',');
   if (!showing.length) {
     strip?.remove();
+    placeCentreMark(false);
     return;
   }
   // Unchanged: leave it, rather than flashing every bar empty while the
@@ -2872,9 +2875,120 @@ function renderScaleStrip() {
   strip.dataset.layers = ids;
   strip.replaceChildren(...showing.map((overlay) => {
     const host = el('div', { class: 'scale-slot', dataset: { layer: overlay.id } });
-    fillScale(host, scaleFor(overlay), { name: layerName(overlay) });
+    // The reading may arrive before the key does; it waits on the slot and
+    // is put in the heading once there is one.
+    fillScale(host, scaleFor(overlay), { name: layerName(overlay) }).then(() => paintReading(host));
     return host;
   }));
+  refreshReadings();
+}
+
+/* ------------------------------------------------------------------ forecast readings */
+
+/*
+ * The number under the middle of the map, beside each forecast scale.
+ *
+ * See lib/forecast-reading.js for why: zoomed in, a 2.5 km grid is one flat
+ * tint, and a tint with nothing to compare it against says nothing. Asked
+ * when the map stops and when the scales change, never while it moves.
+ *
+ * Remembered per layer and per hundredth of a degree for ten minutes, so
+ * panning back and forth asks nothing; the forecast does not change faster.
+ */
+const READING_MS = 10 * 60 * 1000;
+const readingCache = new Map();
+let readingTimer = 0;
+let readingTurn = 0;
+
+function readingOverlays() {
+  const strip = document.getElementById('scale-strip');
+  if (!strip) return [];
+  return [...strip.querySelectorAll('.scale-slot')]
+    .map((slot) => [slot, OVERLAYS.find((overlay) => overlay.id === slot.dataset.layer)])
+    .filter(([, overlay]) => overlay?.reading?.url);
+}
+
+async function readingAt(overlay, lng, lat) {
+  const key = `${overlay.id}:${lng.toFixed(2)}:${lat.toFixed(2)}`;
+  const kept = readingCache.get(key);
+  if (kept && Date.now() - kept.at < READING_MS) return kept.text;
+  try {
+    const response = await fetch(readingURL(overlay.reading.url, lng, lat));
+    if (!response.ok) throw new Error(String(response.status));
+    const text = readingText(await response.json(), overlay.reading);
+    if (readingCache.size > 300) readingCache.clear();
+    readingCache.set(key, { text, at: Date.now() });
+    return text;
+  } catch (error) {
+    // Quietly: the scale still says what the colors mean. A failed reading
+    // is not cached, so the next stop of the map asks again.
+    console.warn(`[reading ${overlay.id}] did not answer:`, error?.message || error);
+    return null;
+  }
+}
+
+function refreshReadings() {
+  clearTimeout(readingTimer);
+  readingTimer = setTimeout(async () => {
+    const turn = ++readingTurn;
+    const slots = readingOverlays();
+    const centre = state.map?.getCenter?.();
+    if (!slots.length || !centre) { placeCentreMark(false); return; }
+    const answers = await Promise.all(slots.map(([, overlay]) => (
+      insideBounds(overlay.reading.bounds, centre.lng, centre.lat)
+        ? readingAt(overlay, centre.lng, centre.lat)
+        : null
+    )));
+    // A newer stop of the map has asked since; its answers are the ones to show.
+    if (turn !== readingTurn) return;
+    slots.forEach(([slot], index) => {
+      slot.dataset.reading = answers[index] || '';
+      paintReading(slot);
+    });
+    placeCentreMark(answers.some(Boolean));
+  }, 250);
+}
+
+/** Put a slot's reading into its heading, once the heading exists. */
+function paintReading(slot) {
+  const head = slot.querySelector('.scale-head');
+  if (!head) return;
+  const text = slot.dataset.reading || '';
+  let reading = head.querySelector('.scale-reading');
+  if (!text) { reading?.remove(); return; }
+  if (!reading) {
+    reading = el('span', { class: 'scale-reading' });
+    const name = head.querySelector('.scale-name');
+    if (name) name.after(reading); else head.prepend(reading);
+  }
+  reading.textContent = `${text} at map center`;
+}
+
+/*
+ * A small cross where "map center" is.
+ *
+ * Not the middle of the screen: with the sheet up halfway the map is padded
+ * and its center sits in the part still showing, so the cross is put where
+ * the map itself says its center is.
+ */
+function placeCentreMark(show) {
+  const map = state.map;
+  const box = map?.getContainer?.();
+  let mark = document.getElementById('centre-mark');
+  if (!show || !box) { mark?.remove(); return; }
+  if (!mark) {
+    mark = el('div', { class: 'centre-mark', id: 'centre-mark', 'aria-hidden': 'true' });
+    box.append(mark);
+  }
+  const point = map.project(map.getCenter());
+  mark.style.left = `${Math.round(point.x)}px`;
+  mark.style.top = `${Math.round(point.y)}px`;
+}
+
+function trackReadings() {
+  state.map.on('moveend', refreshReadings);
+  // Padding changes with the sheet and moves the center without a move.
+  state.map.on('resize', refreshReadings);
 }
 
 /**
@@ -7614,6 +7728,14 @@ async function refreshQueryOverlay(overlay) {
      */
     if (data.type !== 'FeatureCollection') {
       throw new Error(`answered with ${data.type || typeof data}, not a FeatureCollection`);
+    }
+    // Names an agency publishes in capitals, put into ordinary case before
+    // they are drawn - one rule for the label on the line and the card.
+    for (const field of overlay.query.titleCase || []) {
+      for (const feature of data.features || []) {
+        const properties = feature?.properties;
+        if (typeof properties?.[field] === 'string') properties[field] = titleCase(properties[field]);
+      }
     }
     source.setData(data);
     // A full page is a partial picture: hold it, but ask again next time

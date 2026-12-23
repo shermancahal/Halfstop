@@ -3102,6 +3102,13 @@ body.has-table { overflow: hidden; }
 }
 .scale-name { font-weight: 600; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scale-unit { color: var(--ink-3); white-space: nowrap; }
+/* The forecast under the cross, right after the layer's name; the unit keeps
+   the right-hand end, where it labels the numbers under the bar. */
+.scale-reading {
+  margin-right: auto; white-space: nowrap; font-weight: 600; color: var(--sky);
+  font-variant-numeric: tabular-nums;
+}
+.scale-reading::before { content: "\00b7\00a0"; color: var(--ink-3); font-weight: 400; }
 .scale-bar {
   display: flex; height: 10px; border-radius: 3px; overflow: hidden;
   border: 1px solid rgba(0, 0, 0, .18);
@@ -3136,6 +3143,21 @@ body.has-table { overflow: hidden; }
   box-shadow: var(--shadow-md); pointer-events: none;
 }
 .scale-strip:empty { display: none; }
+
+/*
+ * Where "map center" is, while a forecast reading is showing. Placed in
+ * pixels by the script, since the sheet pads the map and moves its center.
+ * A thin cross with a pale halo, so it reads on snow and on forest alike,
+ * and it never takes a tap.
+ */
+.centre-mark {
+  position: absolute; z-index: 3; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--sky), var(--sky)) center / 2px 100% no-repeat,
+    linear-gradient(var(--sky), var(--sky)) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+}
 
 /* Import: a page of its own in the Folders tab, opened by Import. */
 #folders-home[hidden], .import-page[hidden], .loaded-block[hidden], .open-files-link[hidden] { display: none; }
