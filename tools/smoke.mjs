@@ -1077,8 +1077,9 @@ check('with Folders open, the rail carries its actions', railFolders.actions, ['
 check('each with a mark', railFolders.marked, true);
 check('under a line, below the four tabs', railFolders.shown, true);
 check("and the panel's copies are hidden while the rail has them", railFolders.panelRow, 'none');
-// Narrower than the rail's breakpoint the panel keeps its own buttons.
-await page.setViewportSize({ width: 900, height: 900 });
+// Where there is no rail - a phone, upright or sideways - the panel keeps
+// its own buttons. (900 wide has the rail now, as an iPad upright does.)
+await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForTimeout(250);
 check('without a rail, the panel keeps its buttons', await page.evaluate(() => [
   getComputedStyle(document.querySelector('#tab-folders .folder-actions')).display,
@@ -1281,18 +1282,26 @@ await shot(page.locator('.style-editor'), 'icon-picker');
  */
 const swatches = await page.evaluate(() => {
   const row = document.querySelector('.style-editor .swatch-row');
+  // The folder being styled, and the colors its pins are drawn in.
+  const folder = row?.closest('.folder');
+  const drawn = new Set([...(folder?.querySelectorAll('.folder-item-icon') || [])]
+    .map((node) => node.style.getPropertyValue('--pin').trim().toLowerCase()));
   const nodes = [...(row?.querySelectorAll('.swatch') || [])];
   return {
     total: nodes.length,
     colors: nodes.map((node) => node.dataset.color).filter(Boolean),
     chosen: nodes.filter((node) => node.classList.contains('is-chosen')).map((node) => node.dataset.color),
     named: nodes.filter((node) => node.dataset.color && !/^Color #/.test(node.getAttribute('aria-label') || '')).length,
+    shared: drawn.size === 1,
   };
 });
 check('the color row offers the eight colors', swatches.total, 8);
 check('in the palette\'s order, Ink first',
   swatches.colors.join(' '), '#24242e #e0301e #e05a00 #b98500 #14995a #1a7fe0 #8e44ec #e0237a');
-check('and exactly one of them is chosen', swatches.chosen.length, 1);
+// Styling a whole folder, the color its pins share is the one chosen; when
+// they differ, none is, rather than one of them at random.
+check('and the color the pins share is chosen, or none when they differ',
+  swatches.chosen.length, swatches.shared ? 1 : 0);
 check('and each is named, not read out as a hex', swatches.named, 8);
 await shot(page.locator('.style-editor .swatch-row'), 'colour-row');
 
@@ -1311,9 +1320,9 @@ check('document layers present', afterImport.documentLayers > 0, true);
  * button that opens the old picker would answer an empty tab with an error
  * toast, which is how it came to be hidden the first time.
  */
-// Measured where the panel shows its own row of them: on a wide screen the
-// rail has them instead, and the row is hidden.
-await page.setViewportSize({ width: 900, height: 900 });
+// Measured where the panel shows its own row of them, on a phone: on a wide
+// screen or a tablet the rail has them instead, and the row is hidden.
+await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(250);
 await showTab('folders');
 await page.waitForTimeout(200);
@@ -5001,7 +5010,7 @@ const savedCard = await page.evaluate(() => {
       const label = button.querySelector('span');
       return label && label.scrollWidth > label.clientWidth + 1;
     }).map((button) => button.textContent.trim()),
-    oneLine: tops.length === 3 && new Set(tops).size === 1,
+    twoByTwo: tops.length === 4 && tops[0] === tops[1] && tops[2] === tops[3] && tops[2] > tops[0],
     here: options.filter((option) => option.disabled).length,
     menu: options.map((option) => plain(option.textContent)),
     indented: options.some((option) => /^\u00a0+\u2022 /.test(option.textContent)),
@@ -5011,8 +5020,8 @@ const savedCard = await page.evaluate(() => {
   };
 });
 check('a saved pin: the folder menu has a row to itself', savedCard.moveAlone, true);
-check('then Details, Edit and Remove, in that order', savedCard.buttons, ['Details', 'Edit', 'Remove']);
-check('all three on one line', savedCard.oneLine, true);
+check('then Details, Move, Edit and Remove, in that order', savedCard.buttons, ['Details', 'Move', 'Edit', 'Remove']);
+check('two to a line', savedCard.twoByTwo, true);
 check('with none of their words cut short', savedCard.clipped, []);
 check('its own folder is in the menu, greyed, so the tree stays whole', savedCard.here, 1);
 // The reserved Unfiled folder is a place a pin can go even while the list
@@ -5044,6 +5053,58 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(300);
 check('and it shuts again', await page.locator('.maplibregl-popup, .mapboxgl-popup').count(), 0);
+
+/*
+ * Moving a pin that was put down in the wrong place.
+ *
+ * Move on its card picks it up; a drag, or a tap on the map, puts it down;
+ * Save here keeps it there. Escape leaves it where it was.
+ */
+console.log('\nMoving a saved pin');
+{
+  const spotOf = async (name) => (await page.evaluate(() => window.__readFolders()))
+    .flatMap((folder) => folder.items || [])
+    .find((item) => item.feature?.properties?.name === name)?.feature.geometry.coordinates;
+  const pickUp = async () => {
+    await page.locator('.waypoint-card', { hasText: 'Cave spring' }).first().click();
+    await page.waitForTimeout(900);
+    await page.locator('.maplibregl-popup .popup-button-row button', { hasText: /^Move$/ }).click();
+    await page.waitForTimeout(300);
+  };
+  const springAt = await spotOf('Cave spring');
+  await pickUp();
+  check('Move closes the card and picks the pin up', {
+    cards: await page.locator('.maplibregl-popup, .mapboxgl-popup').count(),
+    mover: await page.locator('.pin-mover').count(),
+    bar: await page.locator('.pin-move-bar').isVisible(),
+  }, { cards: 0, mover: 1, bar: true });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('Escape puts it down where it was',
+    { mover: await page.locator('.pin-mover').count(), bar: await page.locator('.pin-move-bar').count(), at: await spotOf('Cave spring') },
+    { mover: 0, bar: 0, at: springAt });
+
+  await pickUp();
+  const from = await page.locator('.pin-mover').boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step += 1) {
+    await page.mouse.move(from.x + from.width / 2 + step * 12, from.y + from.height / 2 + step * 7);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const dropped = await page.locator('.pin-mover').boundingBox();
+  check('it follows a drag', Math.round(dropped.x - from.x) > 60, true);
+  check('and no card opens while it is in hand', await page.locator('.maplibregl-popup, .mapboxgl-popup').count(), 0);
+  await page.locator('.pin-move-bar .button-primary').click();
+  await page.waitForTimeout(900);
+  const movedTo = await spotOf('Cave spring');
+  check('Save here keeps it in its new place',
+    Boolean(movedTo && springAt && (movedTo[0] !== springAt[0] || movedTo[1] !== springAt[1])), true);
+  check('east and south of where it was, as it was dragged',
+    Boolean(movedTo && springAt && movedTo[0] > springAt[0] && movedTo[1] < springAt[1]), true);
+  check('and the mode is over', await page.locator('.pin-mover, .pin-move-bar').count(), 0);
+}
 
 /*
  * The table editor.

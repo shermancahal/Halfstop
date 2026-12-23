@@ -1259,6 +1259,30 @@ export class FolderStore {
     return true;
   }
 
+  /**
+   * Put a pin somewhere else: dragged on the map to where it really is.
+   *
+   * Only a point moves; a track's shape is its own business. The height that
+   * came with the old spot is dropped rather than carried, because it was the
+   * height of the old spot. Rounded to six places, about ten centimeters,
+   * which is finer than any phone's fix and keeps the saved file short.
+   *
+   * @returns {boolean} whether a pin was found and moved.
+   */
+  placeItem(folderId, itemId, [lon, lat] = []) {
+    const folder = this.get(folderId);
+    const item = folder?.items.find((entry) => entry.id === itemId);
+    const geometry = item?.feature?.geometry;
+    if (!geometry || geometry.type !== 'Point') return false;
+    const x = Number(lon);
+    const y = Number(lat);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(y) > 90 || Math.abs(x) > 180) return false;
+    const round = (n) => Math.round(n * 1e6) / 1e6;
+    item.feature.geometry = { type: 'Point', coordinates: [round(x), round(y)] };
+    this.emit(folderId);
+    return true;
+  }
+
   /* ---------------- nesting ---------------- */
 
   /** The folders filed directly under one, or at the top when id is null. */

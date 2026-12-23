@@ -281,6 +281,8 @@ const state = {
   claimedTap: null,
   /** { folderId, itemId } for the pin the Details tab is describing. */
   selectedPin: null,
+  /** A saved pin being dragged to a new spot, while that is going on (see startPinMove). */
+  movingPin: null,
   // What Details last drew a saved pin from (see shownPinSignature).
   detailsDrawnFor: '',
   waypointQuery: '',
@@ -549,6 +551,8 @@ function cardOptions(extra = {}) {
 
 /** Whether a card is open that a tap on the map should leave alone. */
 function cardHeld() {
+  // Moving a pin, a tap on the map says where it goes, and nothing else.
+  if (state.movingPin) return true;
   if (!touchScreen()) return false;
   // Either engine's class: the card is whichever drew it.
   return Boolean(document.querySelector(['maplibregl', 'mapboxgl'].map((prefix) => `.${prefix}-popup`).join(', ')));
@@ -1539,6 +1543,7 @@ function wireBackButton() {
   const app = shell.platform === 'android' ? shell.plugin('App') : null;
   if (!app?.addListener) return;
   app.addListener('backButton', (event) => {
+    if (stopPinMove()) return;
     if (state.table.open) { closeTableEditor(); return; }
     if (!dom.panel.hidden) { setPanelOpen(false); return; }
     if (event?.canGoBack) window.history.back();
@@ -9899,8 +9904,9 @@ function savedItemActions(props, popup, content) {
   const rows = [];
 
   if (others) {
-    const select = el('select', { class: 'popup-move', 'aria-label': 'Move to another folder' }, [
-      el('option', { value: '', text: 'Move to…' }),
+    // "Change folder", not "Move to": Move, beside it, moves the pin itself.
+    const select = el('select', { class: 'popup-move', 'aria-label': 'Change folder' }, [
+      el('option', { value: '', text: 'Change folder…' }),
       ...folderOptions({
         // Its own folder stays in the menu so its subfolders still sit under
         // it, and is greyed, because moving a pin to where it is does nothing.
@@ -9921,6 +9927,14 @@ function savedItemActions(props, popup, content) {
       tone: 'ghost',
       title: 'Everything known about this place',
       onclick: () => { popup.remove(); selectPin(props.folderId, props.itemId); },
+    }),
+
+    // A pin dropped a little wrong, or brought in from a GPS that was, had
+    // no way to be put right short of deleting it and starting over.
+    labelledButton(icons.move, 'Move', {
+      tone: 'ghost',
+      title: 'Drag this pin to a new spot',
+      onclick: () => startPinMove(props, popup),
     }),
 
     /*
@@ -9952,6 +9966,82 @@ function savedItemActions(props, popup, content) {
   rows.push(el('div', { class: 'popup-button-row' }, buttons));
 
   return el('div', { class: 'popup-actions is-saved' }, rows);
+}
+
+/**
+ * Drag a saved pin to a new spot.
+ *
+ * The card closes and a live copy of the pin sits on top of the saved one,
+ * ringed in white so it reads as the one in hand. Drag it, or tap the map
+ * where it should be - a small target under a thumb is hard to pick up, and
+ * a tap is easier to aim. A bar under the search says so, with Cancel and
+ * Save here. The saved pin stays where it was until Save, so you can see
+ * where it came from; Escape, Cancel and Android's back button leave it
+ * there.
+ *
+ * While it runs, a tap on the map only moves the pin: cardHeld() says a card
+ * is up, which is what keeps the map's other taps from opening one.
+ */
+function startPinMove(props, popup) {
+  const map = state.map;
+  const gl = state.gl;
+  const folder = state.folders.get(props.folderId);
+  const item = folder?.items.find((entry) => entry.id === props.itemId);
+  const geometry = item?.feature?.geometry;
+  if (!map || !gl?.Marker || geometry?.type !== 'Point') return;
+  popup?.remove();
+  stopPinMove();
+
+  const pin = item.feature.properties || {};
+  const name = String(pin.name || '').trim() || 'this pin';
+  const mark = el('div', {
+    class: 'pin-mover', style: `--pin:${pinColorFor(pin)}`,
+    title: `Drag ${name} to its new spot`,
+    html: pinIconSVG(resolvePinIconId(pin.icon), { size: 18 }),
+  });
+  const marker = new gl.Marker({ element: mark, draggable: true })
+    .setLngLat(geometry.coordinates.slice(0, 2))
+    .addTo(map);
+
+  const save = () => {
+    const { lng, lat } = marker.getLngLat();
+    const moved = state.folders.placeItem(props.folderId, props.itemId, [lng, lat]);
+    stopPinMove();
+    if (moved) toast(`Moved ${name}.`, { tone: 'ok', timeout: 2500 });
+  };
+  const bar = el('div', { class: 'pin-move-bar', role: 'group', 'aria-label': `Move ${name}` }, [
+    el('p', { class: 'pin-move-text', text: 'Drag the pin, or tap the map where it goes.' }),
+    el('div', { class: 'pin-move-buttons' }, [
+      el('button', { class: 'button', type: 'button', text: 'Cancel', onclick: () => stopPinMove() }),
+      el('button', { class: 'button button-primary', type: 'button', text: 'Save here', onclick: save }),
+    ]),
+  ]);
+  document.querySelector('.map-surface')?.append(bar);
+
+  const place = (event) => { if (event.lngLat) marker.setLngLat(event.lngLat); };
+  const key = (event) => { if (event.key === 'Escape') stopPinMove(); };
+  map.on('click', place);
+  document.addEventListener('keydown', key);
+  state.movingPin = {
+    folderId: props.folderId,
+    itemId: props.itemId,
+    end: () => {
+      map.off('click', place);
+      document.removeEventListener('keydown', key);
+      marker.remove();
+      bar.remove();
+    },
+  };
+  bar.querySelector('.button-primary')?.focus({ preventScroll: true });
+}
+
+/** Put the pin being moved down where it was, if one is. */
+function stopPinMove() {
+  const moving = state.movingPin;
+  if (!moving) return false;
+  state.movingPin = null;
+  moving.end();
+  return true;
 }
 
 /**
@@ -14839,7 +14929,13 @@ function openStyleEditor(folder, itemIds, anchor) {
 
   // As drawn: a color from before the palette changed is chosen as its palette
   // color, and a pin with none of its own as Ink, which is what it is drawn in.
-  let chosenColor = single ? pinColorFor(target?.feature.properties) : null;
+  // Styling several, the color they all share is the one chosen, and none is
+  // when they differ.
+  const styled = itemIds === null ? folder.items : folder.items.filter((item) => itemIds.includes(item.id));
+  const drawnIn = new Set(styled.map((item) => readColor(pinColorFor(item.feature?.properties))));
+  let chosenColor = single
+    ? pinColorFor(target?.feature.properties)
+    : (drawnIn.size === 1 ? pinColorFor(styled[0].feature?.properties) : null);
   let chosenIcon = single && target?.feature.properties.icon ? resolvePinIconId(target.feature.properties.icon) : null;
   // Only fields the user actually touches are applied. Without this, opening
   // the bulk editor to change an icon would also wipe every pin's colour back

@@ -312,6 +312,32 @@ test('editItem changes the text you write, not the styling', () => {
   assert.equal(props.icon, 'water');
 });
 
+test('placeItem moves a pin, and only a pin, to a real place', () => {
+  const store = new FolderStore({ storage: memoryStorage() });
+  const folder = store.create('Trip');
+  store.addFeatures(folder.id, [
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [-84, 35, 412] }, properties: { name: 'Pin', kind: 'waypoint' } },
+    { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-84, 35], [-84.1, 35.1]] }, properties: { name: 'Track', kind: 'track' } },
+  ]);
+  const [pin, track] = store.get(folder.id).items;
+  let changes = 0;
+  store.onChange(() => { changes += 1; });
+
+  assert.equal(store.placeItem(folder.id, pin.id, [-84.123456789, 35.987654321]), true);
+  const moved = store.get(folder.id).items.find((item) => item.id === pin.id);
+  // Rounded to six places, and the old spot's height is not carried over.
+  assert.deepEqual(moved.feature.geometry, { type: 'Point', coordinates: [-84.123457, 35.987654] });
+  assert.equal(changes, 1, 'a move is saved like any other edit');
+
+  // A track keeps its shape; nonsense and unknown pins change nothing.
+  assert.equal(store.placeItem(folder.id, track.id, [-80, 30]), false);
+  assert.equal(store.placeItem(folder.id, pin.id, [-200, 35]), false);
+  assert.equal(store.placeItem(folder.id, pin.id, [-84, 95]), false);
+  assert.equal(store.placeItem(folder.id, pin.id, ['east', null]), false);
+  assert.equal(store.placeItem(folder.id, 'nope', [-84, 35]), false);
+  assert.deepEqual(store.get(folder.id).items.find((item) => item.id === pin.id).feature.geometry.coordinates, [-84.123457, 35.987654]);
+});
+
 test('an emptied description is a deletion, an absent one is not an edit', () => {
   const store = new FolderStore({ storage: memoryStorage() });
   const folder = store.create('Trip');

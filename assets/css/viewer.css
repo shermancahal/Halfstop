@@ -781,7 +781,8 @@ html, body { touch-action: pan-x pan-y; }
    three equal buttons whatever the width of the folder's name. */
 .popup-actions.is-saved { display: grid; gap: 6px; }
 .popup-move-row select { width: 100%; }
-.popup-button-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* Details, Move, Edit and Remove: two rows of two, so each word has room. */
+.popup-button-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .popup-button-row .button { width: 100%; justify-content: center; padding: 6px 4px; gap: 4px; font-size: .8rem; }
 
 /* Its own row: a folder name needs the full width, and it only appears at all
@@ -3235,3 +3236,28 @@ body.has-table { overflow: hidden; }
   .app .panel-close { top: 12px; right: 10px; }
   .app .panel-scroll { padding-bottom: 12px; }
 }
+
+/* ---------- moving a saved pin ---------- */
+
+/* The pin in hand: its own disc and symbol, ringed in white and lifted, so
+   it reads as the one that moves rather than the saved one under it. */
+.pin-mover {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--pin, #24242e); color: #fff;
+  border: 3px solid #fff; box-shadow: 0 3px 12px rgba(0, 0, 0, .38);
+  cursor: grab; touch-action: none;
+}
+.pin-mover:active { cursor: grabbing; }
+.pin-mover svg { width: 18px; height: 18px; }
+/* What to do, and the way out, under the search where the eye already is. */
+.pin-move-bar {
+  position: absolute; z-index: 26; top: 60px; left: 12px;
+  width: min(380px, calc(100% - 84px));
+  display: grid; gap: 8px; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+.pin-move-text { margin: 0; font-size: .85rem; color: var(--ink); }
+.pin-move-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+.pin-move-buttons .button { min-height: 36px; }
