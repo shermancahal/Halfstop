@@ -43,11 +43,11 @@ test('pins: the names Gaia and people use land on the right picture', () => {
     'fire-lookout': 'tower', 'Fire Tower': 'tower', 'lookout tower': 'tower',
     bridge: 'bridge', 'covered bridge': 'covered-bridge', 'covered-bridge': 'covered-bridge',
     'ghost-town': 'ruins', 'Ghost Town': 'ruins', abandoned: 'ruins',
-    hospital: 'firstaid', house: 'pin', factory: 'industry', industry: 'industry', mine: 'industry',
-    military: 'military', cannon: 'military', school: 'pin', church: 'church', cemetery: 'cemetery',
+    hospital: 'firstaid', house: 'house', factory: 'industry', industry: 'industry', mine: 'industry',
+    military: 'military', cannon: 'military', school: 'pin', church: 'church', farm: 'barn', silo: 'barn', cemetery: 'cemetery',
     lighthouse: 'lighthouse', canal: 'dam', lock: 'dam', dam: 'dam',
-    railroad: 'railroad', train: 'railroad', road: 'road', tunnel: 'road',
-    waterfall: 'waterfall', falls: 'waterfall', scenic: 'viewpoint', hiking: 'hiking', trailhead: 'trailhead',
+    railroad: 'railroad', train: 'railroad', road: 'road', tunnel: 'tunnel', junction: 'road',
+    waterfall: 'waterfall', falls: 'waterfall', scenic: 'viewpoint', hiking: 'hiking', trailhead: 'pin', 'star gazing': 'pin',
     water: 'water', campground: 'tent', 'hot spring': 'spring', geyser: 'geyser',
     telephone: 'signal', 'wi-fi': 'signal', 'cell tower': 'signal', motorcycle: 'nps-motor-bike-trail',
   };
@@ -140,7 +140,7 @@ test('pins: Basic first, then groups and symbols A to Z, with shared symbols in 
     assert.ok(ids('Transportation').includes(shared) && ids('Getting there').includes(shared), `${shared} is in both`);
   }
   assert.ok(ids('Activities').includes('hiking') && ids('Activities').includes('nps-motor-bike-trail'));
-  assert.equal(PIN_ICONS.length, 72, 'the 1.1 set');
+  assert.equal(PIN_ICONS.length, 71, 'the 1.1 set');
   // Searching lists a shared symbol once.
   assert.equal(searchPinIcons('road').filter((icon) => icon.id === 'road').length, 1);
 });
@@ -177,7 +177,7 @@ test('pins: a search term matches a word it starts, not any substring', () => {
   const rail = searchPinIcons('rail').map((icon) => icon.id);
   assert.ok(rail.includes('railroad'));
   assert.ok(!rail.includes('nps-cross-country-ski-trail'), 'rail is not trail');
-  assert.ok(searchPinIcons('trail').map((icon) => icon.id).includes('trailhead'));
+  assert.ok(searchPinIcons('trail').map((icon) => icon.id).includes('hiking'));
 });
 
 /*
@@ -198,15 +198,21 @@ test('pins: an abandoned place is a ghost town / ruins', () => {
 });
 
 /*
- * A house, a school, a bus stop: names that had a symbol and are plain pins
- * since 1.1. They have to land on the plain pin on purpose - the loose match
- * would otherwise send "House" to the lighthouse.
+ * A school, a bus stop, a trailhead, a pass: names that had a symbol and are
+ * plain pins since 1.1. They have to land on the plain pin on purpose - the
+ * loose match would otherwise send a "Trailhead" to whichever symbol has the
+ * longest name containing "trail".
  */
 test('pins: a name whose symbol became a plain pin lands on the plain pin', () => {
-  for (const name of ['House', 'Home', 'Farmhouse', 'School', 'Bus Stop']) {
+  for (const name of ['School', 'Bus Stop', 'Trailhead', 'Trail', 'Star Gazing', 'Pass', 'Saddle']) {
     assert.equal(iconForSymbol(name), DEFAULT_PIN_ICON, `"${name}"`);
   }
-  assert.equal(iconForSymbol('Lighthouse'), 'lighthouse', 'and the lighthouse is still the lighthouse');
+  // The names around them keep their own symbols.
+  assert.equal(iconForSymbol('Star'), 'star');
+  assert.equal(iconForSymbol('Summit'), 'peak');
+  assert.equal(iconForSymbol('Hiking'), 'hiking');
+  assert.equal(iconForSymbol('House'), 'house');
+  assert.equal(iconForSymbol('Lighthouse'), 'lighthouse');
 });
 
 /*
@@ -245,11 +251,15 @@ test('pins: a coloured path draws in its colour, and the rest stay ink', () => {
  * The illustrated symbols are built from filled shapes, not outlines: a
  * silhouette cannot show a log behind a flame. Each is drawn on the same grid
  * as the rest, so it sits in the same disc at the same size.
+ *
+ * Spring, ford and covered bridge left this list in 1.1, when the drawings
+ * picked for them were line drawings: steam over a pool, a road through
+ * water, a bridge under a roof. Line drawings are checked below.
  */
 test('pins: an illustrated symbol is filled shapes, all in the palette', () => {
   const palette = new Set(Object.values(GLYPH));
   for (const id of ['campfire', 'tent', 'camper', 'cabin', 'picnic', 'lodging',
-    'water', 'spring', 'waterfall', 'ford', 'fishing', 'tower', 'covered-bridge']) {
+    'water', 'waterfall', 'fishing', 'tower', 'barn', 'dump', 'firstaid', 'geyser', 'hiking']) {
     const icon = getPinIcon(id);
     assert.equal(icon.id, id, `${id} is missing`);
     assert.equal(icon.d, undefined, `${id} should be drawn, not outlined`);
@@ -271,10 +281,10 @@ test('pins: an illustrated symbol is filled shapes, all in the palette', () => {
  * that arrives shaded fails here.
  */
 const DRAWN = ['tower', 'waterfall', 'forest', 'cabin', 'tent', 'campfire', 'camper',
-  'picnic', 'lodging', 'water', 'spring', 'ford', 'fishing', 'covered-bridge', 'peak', 'wildlife',
-  'paddle', 'swimming', 'geyser', 'bicycle', 'horse', 'climbing', 'stars', 'museum',
+  'picnic', 'lodging', 'water', 'spring', 'fishing', 'peak', 'wildlife',
+  'paddle', 'swimming', 'geyser', 'bicycle', 'horse', 'climbing', 'museum',
   'monument', 'marina', 'ferry', 'bird', 'flower', 'food', 'hiking',
-  'airport', 'beach', 'shipwreck', 'ski', 'barn', 'ev'];
+  'airport', 'beach', 'shipwreck', 'ski', 'barn', 'ev', 'dump', 'firstaid', 'signal', 'shower'];
 
 test('pins: a drawn symbol is one colour with its detail cut out', () => {
   const SHADED = [['wood', 'woodDark'], ['leaf', 'leafDark'], ['water', 'waterDeep'],
@@ -297,6 +307,26 @@ test('pins: a drawn symbol is one colour with its detail cut out', () => {
 });
 
 /*
+ * The line drawings picked in 1.1: the strokes are the ink, a coloured stroke
+ * is a colour from the palette (the water a ford crosses, the stream from a
+ * shower head), and they keep to the 24 grid like everything drawn here.
+ */
+test('pins: a line drawing strokes in ink or in the palette', () => {
+  const palette = new Set(Object.values(GLYPH));
+  for (const id of ['spring', 'ford', 'covered-bridge', 'fourwd', 'shower', 'signal']) {
+    const icon = getPinIcon(id);
+    assert.equal(icon.id, id, `${id} is missing`);
+    assert.ok(icon.d.length >= 1, `${id} has no strokes`);
+    assert.equal(icon.grid, undefined, `${id} stays on the 24 grid`);
+    for (const entry of icon.d) {
+      assert.ok(typeof entry === 'string' || (Array.isArray(entry) && palette.has(entry[1])), `${id}: ${entry} is off the palette`);
+    }
+    const svg = pinIconSVG(id, { colors: true });
+    assert.ok(svg.includes('stroke-linecap="round"') || svg.includes('stroke-linecap'), `${id} is drawn with round ends`);
+  }
+});
+
+/*
  * Merging an icon must never strand a saved pin.
  *
  * Pins are stored with the id of their icon, so every id that has ever been
@@ -312,7 +342,7 @@ test('pins: every retired icon leads to one still in the picker', () => {
     'nps-towing', 'nps-boat-launch', 'nps-rr-xing', 'nps-bear-viewing', 'nps-construction',
     'nps-falling-rocks', 'nps-rail-station',
     // 1.1
-    'mine', 'cannon', 'canal', 'abandoned', 'house', 'school', 'playground', 'tunnel', 'junction', 'bus',
+    'mine', 'cannon', 'canal', 'abandoned', 'school', 'playground', 'junction', 'bus', 'stars', 'pass', 'trailhead',
     'air', 'phone', 'wifi', 'hospital', 'nps-whale-viewing', 'nps-tidepooling', 'nps-stagecoach-rides',
     'nps-amphitheater', 'nps-library', 'nps-post-office', 'nps-theater', 'nps-golfing', 'nps-hunting',
     'nps-rock-collecting', 'nps-snowmobile-trail', 'nps-sign'];
@@ -327,7 +357,7 @@ test('pins: every retired icon leads to one still in the picker', () => {
   assert.equal(resolvePinIconId('steep'), 'hazard');
   for (const name of ['Boat Ramp', 'Train Station', 'Railroad Crossing', 'Falling Rocks', 'Road Work',
     'Bear', 'Crosshair', 'Scenic View', 'Fishing Pier', 'Towing',
-    'Hospital', 'Mine', 'Telephone', 'Wi-Fi', 'Tunnel', 'Junction', 'Cannon', 'Canal', 'Playground', 'Air', 'House']) {
+    'Hospital', 'Mine', 'Telephone', 'Wi-Fi', 'Tunnel', 'Junction', 'Cannon', 'Canal', 'Playground', 'Air', 'House', 'Farm']) {
     const id = iconForSymbol(name);
     assert.ok(id && live.has(id), `"${name}" lands on ${id}`);
   }

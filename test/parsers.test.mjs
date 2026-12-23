@@ -372,12 +372,12 @@ test('geojson: a pin id this app folded into another arrives as the one it becam
   const doc = await parseMapFile(JSON.stringify({
     type: 'FeatureCollection', features: [
       { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { name: 'Black Diamond', icon: 'mine' } },
-      { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 0] }, properties: { name: 'Old Pike', icon: 'tunnel' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 0] }, properties: { name: 'Old Pike', icon: 'junction' } },
     ],
   }), 'before-1.1.geojson');
-  const [mine, tunnel] = doc.geojson.features.map((feature) => feature.properties);
+  const [mine, junction] = doc.geojson.features.map((feature) => feature.properties);
   assert.equal(mine.icon, 'industry', 'a mine is industrial heritage now');
-  assert.equal(tunnel.icon, 'road');
+  assert.equal(junction.icon, 'road');
   assert.equal(mine.symbol, undefined, 'and it is still our id, not a name to guess from');
 });
 

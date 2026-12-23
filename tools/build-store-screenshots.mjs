@@ -169,8 +169,8 @@ export const SAMPLE_FOLDERS = {
     {
       id: 'f_scouting', name: 'Scouting list', color: '#0f766e',
       items: [
-        samplePin('i_mg0a0007_7', 'Jenny Lake trailhead', [43.7526, -110.7210], 'trailhead'),
-        samplePin('i_mg0a0008_8', 'Taggart Lake trailhead', [43.6930, -110.7329], 'trailhead'),
+        samplePin('i_mg0a0007_7', 'Jenny Lake trailhead', [43.7526, -110.7210], 'hiking'),
+        samplePin('i_mg0a0008_8', 'Taggart Lake trailhead', [43.6930, -110.7329], 'hiking'),
       ],
     },
   ],

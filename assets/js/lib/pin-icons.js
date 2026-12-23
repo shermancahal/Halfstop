@@ -189,21 +189,19 @@ const RETIRED_ICONS = {
 
   /*
    * Merged for 1.1, when the picker was cut from ninety-seven symbols to
-   * seventy-two. Each went to the symbol a person would reach for instead: a
+   * seventy-one. Each went to the symbol a person would reach for instead: a
    * mine is industrial heritage, a cannon military heritage, a hospital
-   * first aid, a tunnel or a junction a road, and Wi-Fi and a telephone
-   * both answer "can I get a signal here". Houses, schools, bus stops and
-   * the park signs for buildings and pastimes no symbol covers became plain
-   * pins: their names already say what they are.
+   * first aid, a junction a road, and Wi-Fi and a telephone both answer
+   * "can I get a signal here". Schools, bus stops, trailheads, passes, star
+   * gazing and the park signs for buildings and pastimes no symbol covers
+   * became plain pins: their names already say what they are.
    */
   mine: 'industry',
   cannon: 'military',
   canal: 'dam',
   abandoned: 'ruins',
-  house: 'pin',
   school: 'pin',
   playground: 'picnic',
-  tunnel: 'road',
   junction: 'road',
   bus: 'pin',
   air: 'mechanic',
@@ -222,6 +220,9 @@ const RETIRED_ICONS = {
   'nps-rock-collecting': 'pin',
   'nps-snowmobile-trail': 'ski',
   'nps-sign': 'ranger',
+  stars: 'pin',
+  pass: 'pin',
+  trailhead: 'pin',
 };
 
 /*
@@ -390,8 +391,7 @@ export const PIN_ICONS = [
   /* --------------------------------------------------------- getting there */
   {
     id: 'fourwd', name: '4WD', group: 'Getting there',
-    d: ['M3 15h18', 'M5 15V9l3-3h6l3 4v5'],
-    f: ['M7.5 19a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z', 'M16.5 19a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z'],
+    d: ['M5.8 17.5v-11L1.6 13.8h5.8', 'M8.4 6.5l1.7 11 1.9-7.4 1.9 7.4 1.7-11', 'M17.2 6.5v11h1.4c2.5 0 3.9-2.2 3.9-5.5s-1.4-5.5-3.9-5.5Z'],
     tags: ['4wd', 'four wheel drive', 'high clearance', 'offroad'],
     sym: ['Four Wheel Drive', '4WD', 'Off Road'],
   },
@@ -426,18 +426,12 @@ export const PIN_ICONS = [
     d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M5.6 5.6l12.8 12.8'],
     sym: ['Private', 'No Entry', 'Restricted', 'Prohibited'],
   },
-  {
-    id: 'trailhead', name: 'Trailhead', group: 'Getting there',
-    d: ['M7 21c0-6 3-6 3-11S7 5 7 3', 'M17 21c0-5-3-5-3-9s3-4 3-6'],
-    tags: ['hike', 'hiking', 'walk', 'recreation', 'trail'],
-    sym: ['Trailhead', 'Trail Head', 'Trail', 'Recreation', 'Recreation Area'],
-  },
   /* --------------------------------------------------- history & buildings */
   {
-    id: 'barn', name: 'Barn / stable', group: 'History & buildings',
-    f: [['M12 1.6 18.2 5.6 21.6 9.2v12.6H2.4V9.2L5.8 5.6ZM9.4 13.4h5.2v8.4H9.4Z', GLYPH.brick]],
-    tags: ['barn', 'stable', 'farm', 'horse', 'building'],
-    sym: ['Stable', 'Barn', 'Farm'],
+    id: 'barn', name: 'Farm', group: 'History & buildings',
+    f: [['M1.8 21.6v-9.8l5.4-4.6 5.4 4.6v9.8Zm3.9 0v-4.8h3v4.8ZM14.6 21.6V7.8a3 3 0 0 1 6 0v13.8Z', GLYPH.brick]],
+    tags: ['barn', 'stable', 'farm', 'silo', 'ranch', 'agriculture', 'horse', 'building'],
+    sym: ['Stable', 'Barn', 'Farm', 'Silo'],
   },
   {
     id: 'cemetery', name: 'Cemetery', group: 'History & buildings',
@@ -478,6 +472,12 @@ export const PIN_ICONS = [
     d: ['M3 20h18', 'M5 20V9l7-5 7 5v11', 'M9 20v-6h6v6'],
     tags: ['building', 'landmark', 'heritage', 'monument', 'museum'],
     sym: ['Building', 'Historic', 'Historic Site', 'Landmark', 'Courthouse'],
+  },
+  {
+    id: 'house', name: 'House', group: 'History & buildings',
+    d: ['M3 12 12 4l9 8', 'M5 10.5V21h14V10.5', 'M10 21v-5h4v5', 'M17 5v3.5'],
+    tags: ['building', 'home', 'residence', 'farmhouse', 'dwelling'],
+    sym: ['House', 'Home', 'Residence', 'Farmhouse'],
   },
   {
     id: 'industry', name: 'Industrial heritage', group: 'History & buildings',
@@ -550,21 +550,10 @@ export const PIN_ICONS = [
     sym: ['Scenic Area', 'Overlook', 'Viewpoint', 'Vista', 'Scenic', 'Scenic View', 'Scenery', 'Landscape', 'View'],
   },
   {
-    id: 'pass', name: 'Pass / gap', group: 'Scenery & nature',
-    d: ['M2 20 8 9l4 6', 'M22 20 16 9l-4 6', 'M12 15v5'],
-    sym: ['Pass', 'Gap', 'Saddle'],
-  },
-  {
     id: 'photo', name: 'Photo spot', group: 'Scenery & nature',
     d: ['M3 8h4l2-3h6l2 3h4v12H3V8Z', 'M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
     tags: ['camera', 'picture', 'photography'],
     sym: ['Photo', 'Camera'],
-  },
-  {
-    id: 'stars', name: 'Star gazing', group: 'Scenery & nature',
-    f: [['M9.6 1.8 11.4 6l4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2L3.6 7.8 7.8 6ZM18.2 9.6l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1ZM4.4 13.2l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8Z', GLYPH.ember], ['M1.6 21.6c1.8-3 4-4.5 6.6-4.5s4.4 1 5.4 3c1-1.4 2.4-2.1 4.2-2.1 2 0 3.7 1.2 5 3.6Z', GLYPH.stoneDark]],
-    tags: ['stars', 'night sky', 'astronomy', 'dark sky', 'recreation'],
-    sym: ['Star Gazing', 'Dark Sky', 'Astronomy'],
   },
   {
     id: 'peak', name: 'Summit', group: 'Scenery & nature',
@@ -593,7 +582,7 @@ export const PIN_ICONS = [
   /* -------------------------------------------------------------- services */
   {
     id: 'dump', name: 'Dump station', group: 'Services',
-    d: ['M4 6h12v8H4z', 'M16 9h3l2 3v2h-5', 'M7 18v2', 'M13 18v2', 'M4 14v2h15v-2'],
+    f: [['M6.4 15.2h11.2a2.7 2.7 0 0 1 0 5.4H6.4a2.7 2.7 0 0 1 0-5.4ZM8.2 10.4h7.6a2 2 0 0 1 0 4H8.2a2 2 0 0 1 0-4ZM10.3 6.2h3.4a1.7 1.7 0 0 1 0 3.4h-3.4a1.7 1.7 0 0 1 0-3.4ZM12.6 2.4c.6 1.2 1.6 1.8 1.6 2.9h-4.3c.2-1.3 1.5-1.6 2.7-2.9Z', GLYPH.wood]],
     sym: ['Dump Station'],
   },
   {
@@ -604,7 +593,7 @@ export const PIN_ICONS = [
   },
   {
     id: 'firstaid', name: 'First aid', group: 'Services',
-    d: ['M3 7h18v12H3z', ['M12 10v6', GLYPH.aid], ['M9 13h6', GLYPH.aid]],
+    f: [['M9.3 2.8h5.4v6.5h6.5v5.4h-6.5v6.5H9.3v-6.5H2.8V9.3h6.5Z', GLYPH.aid]],
     tags: ['medical', 'asylum', 'sanatorium', 'clinic', 'hospital'],
     sym: ['Medical Facility', 'First Aid', 'Hospital', 'Medical', 'Clinic', 'Asylum', 'Sanatorium'],
   },
@@ -627,7 +616,8 @@ export const PIN_ICONS = [
   },
   {
     id: 'signal', name: 'Phone / cell signal', group: 'Services',
-    d: ['M4 20V14', 'M9.3 20V10', 'M14.7 20V6', 'M20 20V3'],
+    d: ['M14.8 11.4V9.2', 'M17.9 11.4V6.2', 'M21 11.4V3'],
+    f: [['M3.08 10.46c1.18-.5 2.23-.12 2.85 1.05l.87 1.61c.56 1.05.31 1.98-.68 2.6l-.19.12c.56 1.18 1.43 2.05 2.6 2.6l.12-.19c.62-.99 1.55-1.24 2.6-.68l1.61.87c1.18.62 1.55 1.67 1.05 2.85-.43.93-1.24 1.43-2.42 1.43-4.03 0-9.36-5.33-9.36-9.36 0-1.18.5-1.98 1.43-2.42Z', GLYPH.ink]],
     tags: ['cell', 'phone', 'reception', 'tower', 'telephone', 'call', 'emergency', 'services', 'wifi',
       'wi-fi', 'internet', 'wireless'],
     sym: ['Cell Tower', 'Signal', 'Cell Signal', 'Telephone', 'Phone', 'Emergency Telephone', 'Wi-Fi', 'WiFi',
@@ -648,7 +638,8 @@ export const PIN_ICONS = [
   },
   {
     id: 'shower', name: 'Shower', group: 'Services',
-    d: ['M5 13V7a3 3 0 0 1 6 0', 'M3 13h11', 'M6 17v2', 'M9 16v3', 'M12 17v2', 'M17 6h4', 'M19 6v7'],
+    d: ['M3 3.2h5.2a3.8 3.8 0 0 1 3.8 3.8v1.8', ['M8.2 15.6l-1 3', GLYPH.water], ['M12 15.6v3.6', GLYPH.water], ['M15.8 15.6l1 3', GLYPH.water], ['M10 20.6l-.3 1', GLYPH.water], ['M14 20.6l.3 1', GLYPH.water]],
+    f: [['M9.6 8.6h4.8l2.8 4.2H6.8Z', GLYPH.ink]],
     sym: ['Shower'],
   },
   {
@@ -671,7 +662,7 @@ export const PIN_ICONS = [
   },
   {
     id: 'covered-bridge', name: 'Covered bridge', group: 'Transportation',
-    f: [['M1.4 10.4 12 3.6l10.6 6.8-1.4 2.2L12 6.6l-9.2 6ZM3.6 11.8h16.8v7.4H3.6Zm5 2.2v5.2h6.8V14Z', GLYPH.brick], ['M1.6 19.4c4.6 1.6 16.2 1.6 20.8 0v2.8c-4.6 1.6-16.2 1.6-20.8 0Z', GLYPH.water]],
+    d: ['M2 11h20', 'M3 11v9', 'M21 11v9', 'M3 17c4.5-4.6 13.5-4.6 18 0', 'M1.8 11 12 3.6 22.2 11'],
     tags: ['bridge', 'crossing', 'historic', 'timber', 'kissing bridge'],
     sym: ['Covered Bridge'],
   },
@@ -683,7 +674,7 @@ export const PIN_ICONS = [
   },
   {
     id: 'ford', name: 'Ford', group: 'Transportation',
-    f: [['M1.4 9.4h21.2v5.2H1.4Z', GLYPH.wood], ['M8.6 1.4h6.8v21.2H8.6Zm1.4 3.6v1.6h4V5Zm0 4.4v1.6h4V9.4Zm0 4.4v1.6h4v-1.6Zm0 4.4v1.6h4V18Z', GLYPH.water]],
+    d: ['M8 2.5v5', 'M16 2.5v5', 'M8 16.5v5', 'M16 16.5v5', ['M2.5 10.6c1.6-1.2 3.1-1.2 4.6 0s3.1 1.2 4.6 0 3.1-1.2 4.6 0 3.1 1.2 4.6 0', GLYPH.water], ['M2.5 14.4c1.6-1.2 3.1-1.2 4.6 0s3.1 1.2 4.6 0 3.1-1.2 4.6 0 3.1 1.2 4.6 0', GLYPH.water]],
     tags: ['water', 'crossing', 'creek', 'stream', 'river'],
     sym: ['Ford', 'Crossing'],
   },
@@ -697,9 +688,15 @@ export const PIN_ICONS = [
   {
     id: 'road', name: 'Road', group: 'Transportation', also: ['Getting there'],
     d: ['M4 21 9 3h6l5 18', 'M12 6v3', 'M12 12v3', 'M12 18v3'],
-    tags: ['highway', 'byway', 'alignment', 'turnpike', 'route', 'portal', 'bore', 'underpass', 'tunnel', 'junction'],
-    sym: ['Road', 'Highway', 'Old Road', 'Alignment', 'Byway', 'Tunnel', 'Portal', 'Underpass', 'Junction',
+    tags: ['highway', 'byway', 'alignment', 'turnpike', 'route', 'junction'],
+    sym: ['Road', 'Highway', 'Old Road', 'Alignment', 'Byway', 'Junction',
       'Intersection'],
+  },
+  {
+    id: 'tunnel', name: 'Tunnel', group: 'Transportation',
+    d: ['M3 21V12a9 9 0 0 1 18 0v9', 'M2 21h20', 'M7 21v-8a5 5 0 0 1 10 0v8'],
+    tags: ['portal', 'bore', 'underpass', 'railroad'],
+    sym: ['Tunnel', 'Portal', 'Underpass'],
   },
   /* ----------------------------------------------------------------- water */
   {
@@ -716,7 +713,7 @@ export const PIN_ICONS = [
   },
   {
     id: 'geyser', name: 'Geyser', group: 'Water',
-    f: [['M8.8 17.6c-2.4-5.4-1.7-9.9 3.2-14.6 4.9 4.7 5.6 9.2 3.2 14.6Zm-4.2-.4c-1.2-2.8-.9-5.2.8-7.4 1 2.6.8 5-.8 7.4Zm14.8 0c1.2-2.8.9-5.2-.8-7.4-1 2.6-.8 5 .8 7.4Z', GLYPH.water], ['M2.4 21.8c0-2.9 4.3-4.5 9.6-4.5s9.6 1.6 9.6 4.5Z', GLYPH.stone]],
+    f: [['M12 1.8c1.7 0 3.1 1.1 3.5 2.6a3 3 0 0 1 2.2 5.4H6.3a3 3 0 0 1 2.2-5.4C8.9 2.9 10.3 1.8 12 1.8ZM10.5 11h3l.9 7.2H9.6Z', GLYPH.water], ['M2.4 22c.9-2.6 4.7-4.2 9.6-4.2s8.7 1.6 9.6 4.2Z', GLYPH.stone]],
     tags: ['geyser', 'thermal', 'water'],
     sym: ['Geyser', 'Thermal'],
   },
@@ -728,7 +725,8 @@ export const PIN_ICONS = [
   },
   {
     id: 'spring', name: 'Spring / hot spring', group: 'Water',
-    f: [['M3 13.6h18v2.8a4.8 4.8 0 0 1-4.8 4.8H7.8A4.8 4.8 0 0 1 3 16.4ZM5.2 15.6v.8a2.6 2.6 0 0 0 2.6 2.6h8.4a2.6 2.6 0 0 0 2.6-2.6v-.8Z', GLYPH.water], ['M12 2.2c2.3 3.1 3.5 5 3.5 6.6a3.5 3.5 0 0 1-7 0c0-1.6 1.2-3.5 3.5-6.6ZM11 9.6h2v4.2h-2Z', GLYPH.water]],
+    d: ['M7.5 13c-1.5-1.5-1.5-3 0-4.5s1.5-3 0-4.5', 'M12 13c-1.5-1.5-1.5-3 0-4.5s1.5-3 0-4.5', 'M16.5 13c-1.5-1.5-1.5-3 0-4.5s1.5-3 0-4.5'],
+    f: [['M2.4 15.4h19.2c0 3.4-4.3 6.2-9.6 6.2s-9.6-2.8-9.6-6.2Z', GLYPH.water]],
     tags: ['water', 'seep', 'source', 'hot spring', 'thermal'],
     sym: ['Spring', 'Hot Spring'],
   },
@@ -891,7 +889,11 @@ const plainName = (name) => String(name || '').trim().toLowerCase().replace(/[-_
  * because without them the loose match below sends "House" to the
  * lighthouse.
  */
-const PLAIN_PIN_NAMES = ['House', 'Home', 'Residence', 'Farmhouse', 'School', 'Schoolhouse', 'College', 'University', 'Academy', 'Bus Stop', 'Bus', 'Shuttle', 'Transit'];
+const PLAIN_PIN_NAMES = [
+  'School', 'Schoolhouse', 'College', 'University', 'Academy', 'Bus Stop', 'Bus', 'Shuttle',
+  'Transit', 'Star Gazing', 'Dark Sky', 'Astronomy', 'Pass', 'Gap', 'Saddle', 'Trailhead',
+  'Trail Head', 'Trail', 'Recreation', 'Recreation Area',
+];
 
 const SYMBOL_LOOKUP = (() => {
   const lookup = new Map();
@@ -914,7 +916,7 @@ const SYMBOL_LOOKUP = (() => {
 const EMOJI_ICONS = new Map([
   ['\u{1F3ED}', 'industry'],   // factory
   ['\u{1F3E5}', 'firstaid'],
-  ['\u{1F3E0}', 'pin'],
+  ['\u{1F3E0}', 'house'],
   ['\u{26EA}', 'church'],
   ['\u{1F3EB}', 'pin'],
   ['\u{1F309}', 'bridge'],
