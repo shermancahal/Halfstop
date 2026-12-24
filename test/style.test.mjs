@@ -2519,3 +2519,12 @@ test('style: the scope walker reads a sibling binding as unbound, as GL does', (
       ['var', 'space']]];
   assert.deepEqual(unboundVars(nested), [], 'nesting is how that is written');
 });
+
+test('USGS roads and trails asks for the sublayers it is named for', () => {
+  // Trails, Local Roads, 4WD Roads and Trail labels are off by default in the
+  // service; without asking for them the layer drew highways only.
+  const transport = OVERLAYS.find((overlay) => overlay.id === 'usgs-transport');
+  const asked = transport.tiles[0].match(/[?&]layers=include:([\d,]+)/);
+  assert.ok(asked, 'names its sublayers');
+  assert.deepEqual(asked[1].split(',').map(Number).sort((a, b) => a - b), [24, 32, 35, 37]);
+});

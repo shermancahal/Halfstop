@@ -83,16 +83,16 @@ Maps are for planning. Carry a paper map where it matters, and use your own judg
 ```
 
 **Release notes** (Release → Production → Create new release; 500 at most -
-this one is 487). The same text as the App Store's What's New, word for word:
+this one is 495). The same text as the App Store's What's New, word for word:
 
 ```
-• On a phone, Layers, Folders, Waypoints and Details are tabs along the bottom, and the panel slides up halfway so the map stays in view
+• On a phone, Layers, Folders, Waypoints and Details are tabs along the bottom, and a pin's card stays at the foot of the map until closed
 • Move a saved pin: tap it, press Move and drag it
 • 71 pin symbols in nine groups, white on eight bright colors
 • Crowded pins merge into one marker with a count
 • New layer: Forest Service trails, each named on the map
 • Forecast layers show the value at the map's center
-• Fixed: GaiaGPS pin photos, and the map slowing down the longer it was open
+• Fixed: GaiaGPS photos, snowfall, USGS trails, and the map slowing down over time
 ```
 
 **Graphics**

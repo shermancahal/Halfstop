@@ -1374,7 +1374,7 @@ export const OVERLAYS = [
     id: 'usgs-transport',
     group: 'Routes',
     name: 'Roads & trails (USGS)',
-    description: 'USGS transportation network, including forest routes.',
+    description: 'USGS roads, 4WD roads and trails, with trail names. Source: The National Map',
     /*
      * Worth saying out loud, because it cost four rounds of debugging.
      *
@@ -1387,9 +1387,18 @@ export const OVERLAYS = [
      *
      * Nothing here can suppress theirs; the shields are pixels by the time they
      * arrive. So the note says it instead.
+     *
+     * The trails were never drawn at all, anywhere. In the service's detailed
+     * group, Trails (37), Local Roads (32), 4WD Roads (35) and Trail labels
+     * (24) are switched off by default, and an export that names no layers
+     * gets the defaults: highways and connecting roads, which sit exactly on
+     * the basemap's own roads. So the layer looked empty - reported first in
+     * West Virginia, where it was no emptier than anywhere else. `include:`
+     * adds those four to the defaults and leaves the rest as USGS set them.
      */
     tiles: ['https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/export'
-      + '?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image'],
+      + '?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true'
+      + '&layers=include:24,32,35,37&f=image'],
     tileSize: 256,
     maxzoom: 16,
     opacity: 0.85,
@@ -1946,7 +1955,7 @@ export const OVERLAYS = [
     // Routes, not trails: a route is a named, signed way that somebody has
     // mapped as one in OpenStreetMap. Most local trails are not, and draw
     // nothing here; Forest Service trails covers the national forests.
-    description: 'Signed hiking routes mapped in OpenStreetMap, such as long-distance trails.',
+    description: 'Signed routes mapped in OpenStreetMap, such as long-distance trails. For other trails, use Forest Service trails or Roads & trails (USGS).',
     tiles: ['https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png'],
     tileSize: 256,
     maxzoom: 18,
