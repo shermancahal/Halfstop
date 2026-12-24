@@ -381,12 +381,11 @@ function defaultBasemapId() {
 }
 
 /**
- * Whether the style is loaded enough to accept sources and layers.
+ * Whether the style has settled: parsed, and every source and image loaded.
  *
- * Every mutation below goes through this. A style that fails spec validation
- * never loads, and Mapbox GL answers every addSource/addLayer/getStyle call
- * after that with "Style is not done loading" — which surfaces to the user as
- * an unexplained failure when they drop a file in.
+ * Stronger than anything that adds to the style needs; that is
+ * `styleParsed()`, below. This is for questions about what is drawn — the
+ * inspectors, the shield state, whether a layer that should be there is.
  */
 function styleReady() {
   try {
@@ -412,34 +411,67 @@ function styleUsable() {
   }
 }
 
-/** Run now if the style is ready, otherwise once it next finishes loading. */
-function whenStyleReady(run) {
-  if (styleReady()) { run(); return; }
+/**
+ * Whether the style will take a source or a layer yet.
+ *
+ * The gate for everything this file adds to the map. Both engines refuse
+ * addSource and addLayer on one flag, the style's own `_loaded`, which goes
+ * true as the style document is parsed — just before 'style.load' fires.
+ * `isStyleLoaded()` waits for every source and image too, which on a first
+ * load means every tile on screen, and with no signal means never.
+ *
+ * Gating on that was the third way the app layers went missing, and the one
+ * the backstop in keepAppLayersAlive caught on every first load. Startup
+ * waited for 'style.load', found the style not "ready", and deferred the
+ * build; each retry asked the stronger question again and put itself back at
+ * the end of the queue, behind the backstop's own listener. So the first
+ * settled frame reached the backstop first, with no folder source on the map,
+ * and it rebuilt everything. The same gate, asked from inside a 'style.load'
+ * handler, is what once made a basemap switch drop every saved pin.
+ *
+ * Read off the engine where it says. One that does not carry the flag (the
+ * smoke test's stub, or an engine that renames it) is answered by
+ * `styleReady()`, which only ever says yes later, never wrongly.
+ */
+function styleParsed() {
+  try {
+    const parsed = state.map?.style?._loaded;
+    if (typeof parsed === 'boolean') return parsed;
+  } catch {
+    // Fall through to the slower answer.
+  }
+  return styleReady();
+}
+
+/** Run now if the style will take changes, otherwise once it will. */
+function whenStyleParsed(run) {
+  if (styleParsed()) { run(); return; }
   const map = state.map;
   if (!map) return;
 
-  // Waiting on 'style.load' is the obvious thing and it is wrong, because this
-  // is most often called from inside a 'style.load' handler: isStyleLoaded()
-  // stays false there until the new style's sources have loaded too, so the
-  // work defers to an event that has already fired and will not fire again.
-  //
-  // Every layer this app owns went through here after a basemap switch, which
-  // is why switching a basemap made saved pins, imported tracks and the region
-  // outlines all disappear at once, silently, with the map itself fine.
-  //
-  // 'styledata' fires repeatedly while a style settles, so re-checking on each
-  // one gets there; 'idle' is the backstop for a style that settles without
-  // another styledata.
+  // Not 'style.load'. Both engines fire 'styledata' just before it, from the
+  // same call with the style already parsed, so that catches it; 'idle' is
+  // there for a style that gets parsed with no styledata after the call that
+  // asked.
   let done = false;
   const attempt = () => {
-    // `styleUsable` rather than `styleReady`: a style whose sources never
-    // settle would otherwise hold every deferred caller here for ever, which
-    // is exactly what kept the airspace layers off the vector basemap.
-    if (done || !styleUsable()) return;
+    if (done || !styleParsed()) return;
     done = true;
     map.off('styledata', attempt);
     map.off('idle', attempt);
-    run();
+    /*
+     * After the event, not inside it.
+     *
+     * Mapbox GL fires 'styledata' from inside a frame: at the end of
+     * Style.update, after every layer has been evaluated for the frame and
+     * before symbols are placed. A layer added from a handler there has never
+     * been evaluated, and placement reads its layout - which is the
+     * "Cannot read properties of undefined (reading 'get')" from
+     * continuePlacement that USGS Topo threw on every first load, when this
+     * added the folder pins. A microtask runs once the frame has returned;
+     * the next frame evaluates what it added.
+     */
+    queueMicrotask(run);
   };
 
   map.on('styledata', attempt);
@@ -1135,6 +1167,20 @@ async function main() {
     toast('The basemap did not load. Try another basemap under Layers.', { tone: 'error', timeout: 14000 });
   }
 
+  // A Mapbox vector style starts without our overlays; the raster path bakes
+  // them into the initial style. The exception is a queried overlay, which
+  // cannot be baked into either — it has no tiles, only an answer that depends
+  // on the view — so it is added here on both paths.
+  //
+  // Before the app's own layers, as setBasemap does it. An overlay asks to go
+  // under the first data layer, and firstDataLayerId() has no answer until the
+  // style settles, which it has not yet - so it goes on top of whatever is
+  // there, and this order is what keeps saved pins, tracks and storm outlines
+  // above it. It used to come last and still land underneath, but only
+  // because the app layers were always late.
+  for (const overlay of activeOverlays()) {
+    if (initialStyle.vector || overlay.query) addOverlayLayer(overlay);
+  }
   addAppLayers();
   addFolderLayers();
   refreshFolderData();
@@ -1154,13 +1200,6 @@ async function main() {
   trackReadings();
   trackSkyScale();
   trackNearestWaypoints();
-  // A Mapbox vector style starts without our overlays; the raster path bakes
-  // them into the initial style. The exception is a queried overlay, which
-  // cannot be baked into either — it has no tiles, only an answer that depends
-  // on the view — so it is added here on both paths.
-  for (const overlay of activeOverlays()) {
-    if (initialStyle.vector || overlay.query) addOverlayLayer(overlay);
-  }
   renderBuildStamp();
   checkForNewerBuild();
   // And again on coming back to an app left open, which can be days later.
@@ -4026,40 +4065,60 @@ function askWhereToFile(entries) {
 /**
  * Put our layers back whenever the map has lost them.
  *
- * A backstop, not the mechanism. The mechanism is the rebuild in setBasemap,
- * and it has now been broken twice in ways that were invisible from the outside
- * — a deferral waiting on an event that had already fired, and a style diff
- * that silently skips the event entirely. Both had the same symptom: saved pins
- * gone, map fine, console clean.
+ * A backstop, not the mechanism. The mechanism is the build at startup and the
+ * rebuild in setBasemap, and it has now been broken three times in ways that
+ * were invisible from the outside — a deferral waiting on an event that had
+ * already fired, a style diff that silently skips the event entirely, and a
+ * first load that waited for every tile before adding anything (see
+ * styleParsed). The first two left saved pins gone with the console clean;
+ * the third was caught here, on every first load, which is the point of this.
  *
  * So this watches for the state that should be impossible — a loaded style with
  * no folder source — and repairs it. If the mechanism works, this never fires.
- * If it breaks again for a third reason, the user sees a redraw instead of an
- * empty map, and the console says it happened.
+ * If it breaks again for a fourth reason, the user sees a redraw instead of an
+ * empty map, and the console says it happened. tools/smoke.mjs fails if it
+ * fires on a plain first load.
  */
 function keepAppLayersAlive() {
-  let repairing = false;
+  // One look queued at a time, and none while a repair is running: the
+  // repair's own image registrations fire styledata, and each of those
+  // queueing another repair would be a loop that never yields.
+  let pending = false;
 
-  const check = () => {
-    if (repairing || !styleReady()) return;
-    if (state.map.getSource(FOLDER_SOURCE) && state.map.getSource(FOLDER_PIN_SOURCE)) return;
-
-    repairing = true;
-    console.warn('[map] the app layers went missing after a style change; rebuilding them.');
+  const repair = () => {
     try {
-      addAppLayers();
-      for (const entry of state.documents.values()) addDocumentLayers(entry);
-      applyVisibility();
-      addFolderLayers();
-      refreshFolderData();
-      refreshRegionData();
-      refreshLightLines();
-      registerShieldImages(state.map, { state: state.shieldState, base: assetBase() });
-    } catch (error) {
-      console.error('[map] rebuild failed:', error.message);
+      if (!styleReady()) return;
+      if (state.map.getSource(FOLDER_SOURCE) && state.map.getSource(FOLDER_PIN_SOURCE)) return;
+
+      console.warn('[map] the app layers went missing after a style change; rebuilding them.');
+      try {
+        addAppLayers();
+        for (const entry of state.documents.values()) addDocumentLayers(entry);
+        applyVisibility();
+        addFolderLayers();
+        refreshFolderData();
+        refreshRegionData();
+        refreshLightLines();
+        registerShieldImages(state.map, { state: state.shieldState, base: assetBase() });
+      } catch (error) {
+        console.error('[map] rebuild failed:', error.message);
+      }
     } finally {
-      repairing = false;
+      pending = false;
     }
+  };
+
+  /*
+   * Looked at after the event, not inside it, for two reasons. Mapbox GL fires
+   * styledata from the middle of a frame, where adding a layer breaks symbol
+   * placement (see whenStyleParsed). And the styledata that comes with a newly
+   * parsed style fires just before 'style.load', whose handler in setBasemap
+   * is about to do the rebuild properly; by the time a microtask runs, it has.
+   */
+  const check = () => {
+    if (pending) return;
+    pending = true;
+    queueMicrotask(repair);
   };
 
   state.map.on('styledata', check);
@@ -6085,7 +6144,7 @@ function setSkyTime(when) {
 }
 
 function refreshLightLines() {
-  if (!styleReady()) { whenStyleReady(refreshLightLines); return; }
+  if (!styleParsed()) { whenStyleParsed(refreshLightLines); return; }
 
   const source = state.map.getSource(LIGHT_SOURCE);
   if (!source) return;
@@ -6412,7 +6471,7 @@ function regionBoundsLabel({ west, south, east, north }) {
 
 /** Push region outlines to the map, marking the highlighted one. */
 function refreshRegionData() {
-  if (!styleReady()) { whenStyleReady(refreshRegionData); return; }
+  if (!styleParsed()) { whenStyleParsed(refreshRegionData); return; }
   try {
     const source = state.map.getSource(REGION_SOURCE);
     if (!source) return;
@@ -8427,7 +8486,7 @@ function addOverlayLayer(overlay) {
    * throws, and that is what the retry below is for — asking it and being
    * refused is better evidence than a predicate that means something else.
    */
-  if (!styleUsable()) { whenStyleReady(() => addOverlayLayer(overlay)); return; }
+  if (!styleUsable()) { whenStyleParsed(() => addOverlayLayer(overlay)); return; }
   const entry = state.overlays.get(overlay.id);
   const opacity = entry?.opacity ?? overlay.opacity ?? 1;
 
@@ -8486,7 +8545,7 @@ function removeOverlayLayer(id) {
  * Re-run after every style change, which wipes all of them.
  */
 function addAppLayers() {
-  if (!styleReady()) { whenStyleReady(addAppLayers); return; }
+  if (!styleParsed()) { whenStyleParsed(addAppLayers); return; }
   // Route shields are images the style refers to by name. A style swap discards
   // every registered image, and a layer naming an image that is not there draws
   // nothing and says nothing — so re-register on every style load.
@@ -8553,7 +8612,7 @@ function markFiled(entry) {
 }
 
 function addDocumentLayers(entry) {
-  if (!styleReady()) { whenStyleReady(() => addDocumentLayers(entry)); return; }
+  if (!styleParsed()) { whenStyleParsed(() => addDocumentLayers(entry)); return; }
   const sourceId = sourceIdFor(entry.key);
   const pinSourceId = pinSourceIdFor(entry.key);
   if (!state.map.getSource(sourceId) || !state.map.getSource(pinSourceId)) {
@@ -8633,7 +8692,7 @@ function removeDocumentLayers(key) {
 }
 
 function applyVisibility() {
-  if (!styleReady()) { whenStyleReady(applyVisibility); return; }
+  if (!styleParsed()) { whenStyleParsed(applyVisibility); return; }
   for (const entry of state.documents.values()) {
     const visibility = entry.visible ? 'visible' : 'none';
     for (const id of layerIdsFor(entry.key)) {
@@ -11825,7 +11884,7 @@ function arrowGlyph(bearing) {
 
 /** Push warning polygons and motion arrows to the map. */
 function refreshStormData() {
-  if (!styleReady()) { whenStyleReady(refreshStormData); return; }
+  if (!styleParsed()) { whenStyleParsed(refreshStormData); return; }
 
   const source = state.map.getSource(STORM_SOURCE);
   if (!source) return;
@@ -12024,7 +12083,7 @@ function focusFeature(feature) {
  * visibility is a data refresh, not a layer rebuild.
  */
 function addFolderLayers() {
-  if (!styleReady()) { whenStyleReady(addFolderLayers); return; }
+  if (!styleParsed()) { whenStyleParsed(addFolderLayers); return; }
   if (!state.map.getSource(FOLDER_SOURCE) || !state.map.getSource(FOLDER_PIN_SOURCE)) return;
   // A style swap discards every registered image, so re-add them each time.
   registerPinImages(state.map);
@@ -12136,7 +12195,7 @@ function raiseFolderLayers() {
 }
 
 function refreshFolderData() {
-  if (!styleReady()) { whenStyleReady(refreshFolderData); return; }
+  if (!styleParsed()) { whenStyleParsed(refreshFolderData); return; }
   try {
     const { pins, rest } = splitPins(state.folders.toGeoJSON({ visibleOnly: true }).features);
     state.map.getSource(FOLDER_SOURCE)?.setData({ type: 'FeatureCollection', features: rest });

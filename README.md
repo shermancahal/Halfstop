@@ -54,7 +54,8 @@ npm run validate:style   # check the Byways Topo style against the GL style spec
 
 npm run smoke            # drive the real app in a browser against a stubbed
                          # map engine — basemap switches, saved pins, the
-                         # Details panel's memory across a reload
+                         # Details panel's memory across a reload — plus a
+                         # first load on the real, vendored MapLibre
                          # needs: npm install --no-save playwright
 ```
 
