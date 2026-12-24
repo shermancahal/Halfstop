@@ -161,35 +161,34 @@ paragraph and the two links at the end are what guideline 3.1.2 asks an app
 with an auto-renewing subscription to say.
 
 ```
-Halfstop is a map for photographers. Use it before a trip to look over the ground on topo and satellite maps and to check whether a spot is on public land. When you find one worth shooting, drop a pin. The pin shows when the sun and moon rise and set there, along with golden hour and blue hour.
+Halfstop is a map for photographers. It shows when the light will be right at the places you want to shoot, and how to get to them.
 
-THE MAP
-• USGS topographic maps, aerial imagery, hillshade and contours
-• National forest, BLM, state land, wilderness and park boundaries, so you know where you can set up
-• Forest Service trails by name, forest road numbers and drone ceilings
-• A color scale along the bottom of the map for every layer read by its colors
-• Weather maps: radar, temperature, cloud cover, wind, rain, snow, fog and storm tracks, with the forecast for the middle of the map (Premium)
-• Offline map downloads for places with no signal (Premium)
+Find a spot on topo or satellite maps, check that it's public land, and see which forest roads go there and what they're open to. Drop a pin, and it gives you sunrise, sunset, golden hour, blue hour and the moon for that exact spot. Lines on the map run from the pin toward the sun, the moon and the Milky Way at any hour today or tonight, so you can see whether a ridge will block them before you drive out.
 
-SCOUT AND PIN
-• Drop a waypoint wherever you find something worth shooting, and sort them into folders, and folders inside folders, by trip, by season or by the light they need
-• 71 pin symbols, from overlooks and waterfalls to tent sites and fuel, each one white on a color that stands out on any map
-• Move a saved pin by dragging it
-• Where pins crowd together they become one marker with a count, and split apart as you zoom in
-• Sort your waypoints by name, date added, distance or folder
-• Directions to any pin in Apple Maps, Google Maps or Waze
-• Search for a place by name, from OpenStreetMap
-• Open GPX, KML, KMZ and GeoJSON files, including starred places and saved lists exported from Google Maps, and waypoints from GaiaGPS
-• Export any folder as GPX or GeoJSON, free, with or without an account
-• Send a folder as a link that opens on any phone or computer
-• Sync up to 100 folders and 100 waypoints between your devices, free
-
-SUN, MOON AND SKY
+THE LIGHT
 • Sunrise, sunset, golden hour, blue hour, moonrise and moonset for any pin
-• Lines on the map from a pin to the sun, the moon and the Milky Way at any time today or tonight, so you can see whether a ridge is in the way
-• Eclipse paths across the map
+• Lines from a pin to the sun, the moon and the Milky Way at any time today or tonight
 • The chance of aurora at a pin and the current Kp index, from NOAA
-• Milky Way outlook, sky brightness on the Bortle scale, and light pollution seen from space
+• Eclipse paths, the Milky Way outlook, sky brightness on the Bortle scale, and light pollution seen from space
+• Weather maps: radar, temperature, cloud cover, wind, rain, snow, fog and storm tracks, with the forecast for the middle of the map (Premium)
+
+GETTING THERE
+• Forest Service roads and what each one is legally open to, from the Motor Vehicle Use Maps
+• USGS roads, 4WD roads and trails, and every Forest Service trail by name
+• National forest, BLM, state land, wilderness and park boundaries, so you know where you can stop and set up
+• Directions to any pin in Apple Maps, Google Maps or Waze
+• Trip planning with the road route drawn between your stops (Premium)
+• Offline maps for places with no signal (Premium)
+
+THE MAP AND YOUR PINS
+• USGS topographic maps, aerial imagery, hillshade, contours and drone ceilings
+• 71 pin symbols, from overlooks and waterfalls to tent sites and fuel, white on colors that stand out on any map
+• Folders, and folders inside folders, for each trip or season, or for the light a place needs
+• Move a saved pin by dragging it. Pins that crowd together merge into one marker with a count
+• Search for a place by name, from OpenStreetMap
+• Open GPX, KML, KMZ and GeoJSON files, including saved places exported from Google Maps and waypoints from GaiaGPS
+• Export any folder as GPX or GeoJSON, or send it as a link that opens on any phone or computer
+• Sync up to 100 folders and 100 waypoints between your devices, free
 
 PREMIUM
 Premium pays for the features that cost us money each time someone uses them:
