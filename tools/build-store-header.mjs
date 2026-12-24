@@ -72,8 +72,12 @@ export function cropTo(png, width, height) {
   return { width, height, rgba };
 }
 
-/** The basemaps it can be drawn on: the app's own topo, and the USGS one. */
-export const BASEMAPS = { house: {}, 'usgs-topo': { b: 'usgs-topo' } };
+/**
+ * The basemaps it can be drawn on: the app's own topo, the USGS one, and the
+ * house map drawn from Mapbox's geometry, which has hill shading. That one is
+ * an editors' basemap in the list, but a link with ?b= opens it for anybody.
+ */
+export const BASEMAPS = { house: {}, 'usgs-topo': { b: 'usgs-topo' }, 'byways-mapbox': { b: 'byways-topo-mapbox' } };
 
 /**
  * Where the map is drawn: a pin, the zoom for a 960-pixel-wide page, and the

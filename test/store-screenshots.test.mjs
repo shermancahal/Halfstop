@@ -14,7 +14,9 @@ import {
   DEVICES, APPLE_SIZES, SCENES, SAMPLE_FOLDERS, devicesFor, pixels, sceneURL, captionLayout, captionedHtml,
 } from '../tools/build-store-screenshots.mjs';
 import { ASSETS, SCALE, BASEMAPS, SPOTS, safeOffset, viewportFor, cropTo } from '../tools/build-store-header.mjs';
-import { OVERLAYS } from '../assets/js/config.js';
+import { OVERLAYS, BASEMAPS as APP_BASEMAPS } from '../assets/js/config.js';
+
+const BASEMAP_IDS = APP_BASEMAPS.map((basemap) => basemap.id);
 import { FolderStore, folderTree } from '../assets/js/lib/folders.js';
 import { getPinIcon, DEFAULT_PIN_ICON } from '../assets/js/lib/pin-icons.js';
 
@@ -126,7 +128,9 @@ test('store header: Apple\'s sizes, the safe area inside the picture, and whole 
     const [dx, dy] = safeOffset(asset);
     assert.ok(Math.abs(dx) < 2 && Math.abs(dy) < 2, `${name}: the safe area is centred, off by ${dx}, ${dy}`);
   }
-  assert.deepEqual(Object.keys(BASEMAPS), ['house', 'usgs-topo']);
+  assert.deepEqual(Object.keys(BASEMAPS), ['house', 'usgs-topo', 'byways-mapbox']);
+  // Each names a basemap the app has, so ?b= does not fall back to the default.
+  for (const { b } of Object.values(BASEMAPS)) if (b) assert.ok(BASEMAP_IDS.includes(b), b);
   for (const [name, spot] of Object.entries(SPOTS)) {
     assert.ok(spot.name && Math.abs(spot.lat) <= 90 && Math.abs(spot.lon) <= 180, name);
     assert.ok(spot.zoom > 0 && spot.zoom < 20, name);

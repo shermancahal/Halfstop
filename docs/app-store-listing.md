@@ -156,18 +156,21 @@ Information, or Asset Library). Older iOS versions don't show them.
 
 | Placement | Size | File |
 | --- | --- | --- |
-| Product page header | 3840 × 1646 (21:9), PNG only | `docs/store/app-store-header-new-river-gorge-usgs-topo.png` |
-| Search results | 3840 × 2560 (3:2) | `docs/store/app-store-search-new-river-gorge-usgs-topo.png` |
+| Product page header | 3840 × 1646 (21:9), PNG only | `docs/store/app-store-header-new-river-gorge-usgs-topo.png` or `-byways-mapbox.png` |
+| Search results | 3840 × 2560 (3:2) | `docs/store/app-store-search-new-river-gorge-usgs-topo.png` or `-byways-mapbox.png` |
 
 ```
-CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-header.mjs --basemap=usgs-topo
+CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-header.mjs --basemap=usgs-topo,byways-mapbox
 ```
 
 It draws the map at Long Point in New River Gorge, with the pin's lines
 toward the sun and moon and the app's buttons hidden: the river in its gorge,
 the US 19 bridge, and the relief shading on both sides. `--spot=dolly-sods`
 (Bear Rocks on the Allegheny Front) and `--spot=oxbow-bend` are the
-alternatives, and leaving out `--basemap` draws the house topo as well. The
+alternatives. `usgs-topo` is the USGS map with its place names;
+`byways-mapbox` is the house map drawn from Mapbox's geometry, with hill
+shading, an editors' basemap in the app that a link still opens. Leaving
+out `--basemap` draws all three, the plain house topo too. The
 map is drawn at a quarter of the size and enlarged four times, so its lines
 and labels stay readable when the App Store shows the picture 400 points
 wide on a phone. Only the middle of each picture (Apple's "art safe area")
