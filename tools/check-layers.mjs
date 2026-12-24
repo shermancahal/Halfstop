@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import { BASEMAPS, OVERLAYS } from '../assets/js/config.js';
+import { withForecastTime } from '../assets/js/lib/forecast-reading.js';
 
 const args = process.argv.slice(2);
 const asJSON = args.includes('--json');
@@ -334,7 +335,8 @@ async function candidates() {
 }
 
 async function probe(entry) {
-  const template = entry.tiles[0];
+  // Filled the way the app fills it, so a forecast hour is probed as it is drawn.
+  const template = withForecastTime(entry.tiles[0], entry);
   if (/\{token\}|access_token=$/.test(template) && !token) {
     return { ...entry, skipped: 'needs a Mapbox token' };
   }

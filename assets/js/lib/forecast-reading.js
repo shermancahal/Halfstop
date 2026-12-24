@@ -28,6 +28,30 @@ export function readingURL(template, lng, lat) {
   return template.replace('{bbox}', box);
 }
 
+/*
+ * The forecast hour a layer is drawn for.
+ *
+ * Most of the forecast grids default to the hour that is starting, which is
+ * what anyone means by "the forecast". Snowfall does not: its default is
+ * April 10, 2015, a stale entry at the head of its list, so asked without a
+ * time it drew an empty grid from years ago and looked switched off.
+ * Asked for a time it does not hold - 13:00 on a six-hour grid - it answers
+ * with an error instead of a picture. So the layer names the slot outright:
+ * the first one after now, on its own step from midnight UTC, which is where
+ * the service's list starts.
+ */
+export function forecastSlot(stepHours, now = new Date()) {
+  const step = stepHours * 3600 * 1000;
+  const slot = Math.floor(now.getTime() / step) * step + step;
+  return new Date(slot).toISOString().replace('.000Z', 'Z');
+}
+
+/** A template with its `{time}` filled for this layer; anything else as it is. */
+export function withForecastTime(template, overlay, now = new Date()) {
+  if (!overlay?.timeStep || typeof template !== 'string') return template;
+  return template.replaceAll('{time}', forecastSlot(overlay.timeStep, now));
+}
+
 /** Whether a point is inside [west, south, east, north]. No bounds is everywhere. */
 export function insideBounds(bounds, lng, lat) {
   if (!Array.isArray(bounds) || bounds.length !== 4) return true;

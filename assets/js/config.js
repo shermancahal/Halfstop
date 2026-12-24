@@ -470,15 +470,25 @@ const wmsPoint = (endpoint, layer) => `${endpoint}?service=WMS&version=1.3.0&req
  */
 const NDFD_BOUNDS = [-125.5, 24, -66.5, 49.6];
 
-const ndfdLayer = (layer, reading = {}) => ({
-  tiles: [wmsTile(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`)],
+/*
+ * `timeStep` names the hour the grid is drawn for, filled in as `{time}` by
+ * lib/forecast-reading.js wherever the address is used. Only a grid whose own
+ * default is wrong needs one - see `forecastSlot` for snowfall's.
+ */
+const ndfdLayer = (layer, reading = {}, { timeStep } = {}) => ({
+  ...(timeStep ? { timeStep } : {}),
+  tiles: [wmsTile(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`) + (timeStep ? '&time={time}' : '')],
   // `legendScale`, not `legendJSON`: that name is already the ArcGIS form,
   // which is an object naming a sublayer. Two different services, two
   // different shapes, and one name over both is how the wrong key gets drawn.
   legendScale: wmsLegendScale(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`),
   // The number under the middle of the map, said beside the scale. Zoomed in
   // to a trailhead the grid is one flat tint, and this is what says what it is.
-  reading: { url: wmsPoint(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`), bounds: NDFD_BOUNDS, ...reading },
+  reading: {
+    url: wmsPoint(`${NWS_GEOSERVER}/ndfd/wms`, `ndfd:${layer}`) + (timeStep ? '&time={time}' : ''),
+    bounds: NDFD_BOUNDS,
+    ...reading,
+  },
 });
 /** USGS structures — one sublayer per kind of place, which is why it is here. */
 const USGS_STRUCTURES = 'https://carto.nationalmap.gov/arcgis/rest/services/structures/MapServer';
@@ -1740,9 +1750,9 @@ export const OVERLAYS = [
     group: 'Weather',
     scaleUnit: 'Inches',
     name: 'Forecast snowfall',
-    description: 'Forecast snow for the next forecast period.',
+    description: 'Forecast snow over the next six hours.',
     seasonal: true,
-    ...ndfdLayer('snow', { suffix: ' in', decimals: 1, none: 'None' }),
+    ...ndfdLayer('snow', { suffix: ' in', decimals: 1, none: 'None' }, { timeStep: 6 }),
     tileSize: 256,
     maxzoom: 12,
     opacity: 0.6,

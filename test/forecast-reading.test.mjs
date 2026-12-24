@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { insideBounds, readingText, readingURL, titleCase } from '../assets/js/lib/forecast-reading.js';
+import {
+  forecastSlot, insideBounds, readingText, readingURL, titleCase, withForecastTime,
+} from '../assets/js/lib/forecast-reading.js';
+import { overlayParts } from '../assets/js/lib/engine.js';
 import { OVERLAYS } from '../assets/js/config.js';
 
 /*
@@ -88,4 +91,51 @@ test('the Forest Service trails layer draws names along its lines', () => {
   assert.match(overlay.query.url, /EDW_TrailNFSPublish_01\/MapServer\/0\/query/);
   assert.match(overlay.query.url, /outFields=[^&]*trail_name/);
   assert.match(overlay.query.url, /f=geojson/);
+});
+
+test('forecastSlot: the first slot after now, on the step from midnight UTC', () => {
+  const at = (iso) => new Date(iso);
+  // Measured: at 03:23Z the snowfall list started at 06:00Z.
+  assert.equal(forecastSlot(6, at('2026-12-24T03:23:00Z')), '2026-12-24T06:00:00Z');
+  assert.equal(forecastSlot(6, at('2026-12-24T05:59:59Z')), '2026-12-24T06:00:00Z');
+  // On the boundary is already under way, so the next one.
+  assert.equal(forecastSlot(6, at('2026-12-24T06:00:00Z')), '2026-12-24T12:00:00Z');
+  // Across midnight and the end of the year.
+  assert.equal(forecastSlot(6, at('2026-12-31T19:10:00Z')), '2027-01-01T00:00:00Z');
+  // Never a time between slots, which the service answers with an error.
+  for (let hour = 0; hour < 24; hour += 1) {
+    const slot = forecastSlot(6, at(`2026-12-24T${String(hour).padStart(2, '0')}:30:00Z`));
+    assert.match(slot, /T(00|06|12|18):00:00Z$/);
+  }
+});
+
+test('withForecastTime: fills a layer that names its hour, leaves the rest', () => {
+  const now = new Date('2026-12-24T03:23:00Z');
+  const snow = OVERLAYS.find((overlay) => overlay.id === 'weather-snowfall');
+  assert.equal(snow.timeStep, 6);
+  const tile = withForecastTime(snow.tiles[0], snow, now);
+  assert.match(tile, /&time=2026-12-24T06:00:00Z/);
+  assert.ok(!tile.includes('{time}'));
+  const reading = withForecastTime(snow.reading.url, snow, now);
+  assert.match(reading, /&time=2026-12-24T06:00:00Z/);
+  // A grid whose own default is right is asked as before.
+  const temp = OVERLAYS.find((overlay) => overlay.id === 'weather-temp');
+  assert.equal(withForecastTime(temp.tiles[0], temp, now), temp.tiles[0]);
+  assert.ok(!temp.tiles[0].includes('time='));
+  assert.equal(withForecastTime(undefined, snow, now), undefined);
+});
+
+test('no layer leaves a {time} placeholder for something that does not fill it', () => {
+  for (const overlay of OVERLAYS) {
+    const addresses = [...(overlay.tiles || []), overlay.reading?.url].filter(Boolean);
+    if (addresses.some((url) => url.includes('{time}'))) {
+      assert.ok(overlay.timeStep > 0, `${overlay.id} asks for {time} with no timeStep to fill it`);
+    }
+  }
+});
+
+test('engine: a forecast layer\'s source is built with its hour filled in', () => {
+  const snow = OVERLAYS.find((overlay) => overlay.id === 'weather-snowfall');
+  const [part] = overlayParts(snow);
+  assert.ok(part.tiles.length && part.tiles.every((url) => /&time=\d{4}-\d\d-\d\dT\d\d:00:00Z/.test(url)));
 });

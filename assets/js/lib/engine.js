@@ -11,6 +11,7 @@ import { MAPBOX_TOKEN, MAP_ENGINE, PROTOMAPS_ARCHIVE, PROTOMAPS_MAXZOOM } from '
 import { bywaysStyle, PROTOMAPS_SCHEMA, MAPBOX_SCHEMA } from './byways-style.js';
 import { registerPMTilesProtocol } from './pmtiles.js';
 import { openTileStore } from './pmtiles-store.js';
+import { withForecastTime } from './forecast-reading.js';
 
 const MAPLIBRE_VERSION = '4.7.1';
 const MAPBOX_VERSION = '3.7.0';
@@ -269,7 +270,7 @@ export function overlayParts(overlay) {
 
   const parts = Array.isArray(overlay.sources) && overlay.sources.length
     ? overlay.sources.map((source) => ({ ...base, ...source }))
-    : [{ ...base, tiles: overlay.tiles }];
+    : [{ ...base, tiles: (overlay.tiles || []).map((template) => withForecastTime(template, overlay)) }];
 
   return parts.map((part, index) => ({
     ...part,

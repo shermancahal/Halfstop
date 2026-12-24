@@ -19,7 +19,9 @@ import {
   overlayLinks, styleFor, styleHasGlyphs, styleFont, labelExpression, viewNeedsFetch,
   engineFor, schemaFor, sourceNoteFor,
 } from './lib/engine.js';
-import { insideBounds, readingText, readingURL, titleCase } from './lib/forecast-reading.js';
+import {
+  forecastSlot, insideBounds, readingText, readingURL, titleCase, withForecastTime,
+} from './lib/forecast-reading.js';
 import { loadCatalog, findMap } from './lib/catalog.js';
 import { parseMapFile, linePositions, findLinkSpans } from './lib/parse.js';
 import { looksLikeGoogleList, readGoogleList, lookupPlaces, listDocument, placedAt } from './lib/google-list.js';
@@ -2965,11 +2967,13 @@ function readingOverlays() {
 }
 
 async function readingAt(overlay, lng, lat) {
-  const key = `${overlay.id}:${lng.toFixed(2)}:${lat.toFixed(2)}`;
+  // The slot is part of the place: a new forecast hour is a new answer.
+  const slot = overlay.timeStep ? forecastSlot(overlay.timeStep) : '';
+  const key = `${overlay.id}:${slot}:${lng.toFixed(2)}:${lat.toFixed(2)}`;
   const kept = readingCache.get(key);
   if (kept && Date.now() - kept.at < READING_MS) return kept.text;
   try {
-    const response = await fetch(readingURL(overlay.reading.url, lng, lat));
+    const response = await fetch(readingURL(withForecastTime(overlay.reading.url, overlay), lng, lat));
     if (!response.ok) throw new Error(String(response.status));
     const text = readingText(await response.json(), overlay.reading);
     if (readingCache.size > 300) readingCache.clear();
@@ -3045,6 +3049,29 @@ function trackReadings() {
   state.map.on('moveend', refreshReadings);
   // Padding changes with the sheet and moves the center without a move.
   state.map.on('resize', refreshReadings);
+  state.map.on('moveend', refreshForecastSlots);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshForecastSlots();
+  });
+}
+
+/*
+ * A forecast layer that names its hour moves on when the hour passes.
+ *
+ * The slot is filled in when the layer is switched on. A phone keeps the app
+ * open for days, and a slot the service has dropped is answered with an error
+ * rather than a picture, so the layer would go blank again with the map still
+ * showing it as on. Checked when the map stops moving and when the app comes
+ * back to the front; swapped only when it has changed.
+ */
+function refreshForecastSlots() {
+  for (const overlay of activeOverlays()) {
+    if (!overlay.timeStep || !overlay.tiles?.length) continue;
+    const source = state.map?.getSource?.(overlayLayerIds(overlay)[0]);
+    if (typeof source?.setTiles !== 'function' || !Array.isArray(source.tiles)) continue;
+    const tiles = overlay.tiles.map((template) => withForecastTime(template, overlay));
+    if (tiles.join('\n') !== source.tiles.join('\n')) source.setTiles(tiles);
+  }
 }
 
 /**
@@ -7164,7 +7191,7 @@ function downloadRow(region) {
   // Whatever is switched on over it, so the download matches the map you are
   // actually looking at rather than the ground under it.
   const overlayTemplates = activeOverlays()
-    .flatMap((overlay) => overlay.tiles || [])
+    .flatMap((overlay) => (overlay.tiles || []).map((template) => withForecastTime(template, overlay)))
     .filter(mayCacheTiles);
 
   const row = el('div', { class: 'region-download' });
