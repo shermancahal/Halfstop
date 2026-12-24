@@ -110,7 +110,9 @@ async function render(browser, site, basemap, name) {
     await page.evaluate(([center, zoom, offset]) => new Promise((resolve) => {
       const map = globalThis.abmapMap;
       map.resize();
-      map.once('moveend', resolve);
+      // Resolved with nothing: the event carries the whole map, which
+      // Playwright would try to copy back and lose the page doing it.
+      map.once('moveend', () => resolve());
       map.easeTo({ center, zoom, offset, duration: 0 });
     }), [[PIN.lon, PIN.lat], ZOOM, [dx, dy]]);
     // The lines are redrawn to the new view's size a moment after it moves.
