@@ -29,3 +29,5 @@ supabase/.temp/
 # Store screenshots are made on the Mac from the live site
 # (tools/build-store-screenshots.mjs) and uploaded by hand; not kept here.
 docs/store/screenshots/
+# The App Store header and search artwork, made the same way (tools/build-store-header.mjs).
+docs/store/app-store-*.png

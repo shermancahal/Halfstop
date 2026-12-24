@@ -41,16 +41,21 @@
  * pin. A scene that fails is reported and skipped, and the rest are taken.
  */
 
-import { mkdir, stat, unlink } from 'node:fs/promises';
+import {
+  mkdir, readdir, readFile, unlink, writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { OVERLAYS } from '../assets/js/config.js';
 import { STORAGE_KEY as FOLDERS_KEY } from '../assets/js/lib/folders.js';
+import { decodePNG, encodePNG } from './raster.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Under docs/, like the feature graphic: for Play Console, not for visitors.
-// One folder per device, since Play asks for each set separately.
+// One folder per device, since Play asks for each set separately. The
+// pictures with a caption over them go in the device's folder, and the plain
+// screen they were made from in raw/ inside it, so either can be uploaded.
 const OUT = path.join(ROOT, 'docs', 'store', 'screenshots');
 
 /**
@@ -176,66 +181,136 @@ export const SAMPLE_FOLDERS = {
   ],
 };
 
-/**
- * The scenes, in the order the listing shows them. Play shows the first two
- * or three before anybody scrolls, so they carry the pitch: the map, the
- * light, the land.
+/*
+ * The scenes, in the order the store description runs: the light first, then
+ * getting there, then the map and the pins. The first three are what both
+ * stores show before anybody scrolls, and in search results.
+ *
+ * `caption` is the line over the picture. Short enough for two lines on a
+ * phone and one on a tablet, and a plain statement of what the screen shows,
+ * since Apple and Google both refuse captions that claim more than the app
+ * does.
  */
 export const SCENES = [
   {
-    file: '1-map.png',
-    what: 'The map: the Tetons on the house topographic basemap',
-    params: {},
-    hash: '#view=11.5/43.7600/-110.7300',
-  },
-  {
-    file: '2-light.png',
-    what: 'A pin: sunrise, sunset, golden and blue hour, the moon, from here',
+    file: '1-light.png',
+    what: 'A pin: sunrise, sunset, golden and blue hour, with its lines toward the sun and moon',
+    caption: 'Sunrise, sunset and golden hour at every pin',
     params: { p: '43.854700,-110.588300', pn: 'Oxbow Bend' },
     hash: '#view=13/43.85470/-110.58830',
     // A shared pin opens its card, which fills a phone's screen: closed, so
     // the details are what is photographed. They open with the sections
     // folded - over the map on a phone, beside it on a tablet - so unfold the
-    // one with the sun and moon in it.
+    // one with the sun and moon in it, and press Draw for the lines.
     dismiss: true,
     open: 'details',
     expand: ['Photography'],
     ready: 'text=Sunrise',
+    draw: true,
+  },
+  {
+    file: '2-roads-trails.png',
+    what: 'Getting there: forest roads and every Forest Service trail by name, Dolly Sods, West Virginia',
+    caption: 'Forest roads and trails, named on the map',
+    // Nineteen named trails and the forest roads to them in this view, as
+    // counted against the Forest Service's own service.
+    params: { o: overlaysWith(['usfs-mvum', 'usfs-trails']) },
+    hash: '#view=12.6/39.0300/-79.3350',
   },
   {
     file: '3-public-land.png',
     what: 'Public land: BLM, national park and state trust land around Moab',
+    caption: 'Public land, so you know where you can stop',
     params: { b: 'usgs-topo', o: overlaysWith(['public-lands']) },
     hash: '#view=10/38.6200/-109.6000',
   },
   {
     file: '4-night-sky.png',
     what: 'Sky brightness: where the dark skies are, with its scale along the bottom',
+    caption: 'Find dark skies for the Milky Way',
     params: { o: overlaysWith(['sky-brightness']) },
     hash: '#view=5.6/39.2000/-111.2000',
   },
   {
-    file: '5-satellite.png',
-    what: 'Satellite imagery: Horseshoe Bend',
-    params: { b: 'esri-imagery' },
-    hash: '#view=15.2/36.8790/-111.5105',
-  },
-  {
-    file: '6-layers.png',
-    what: 'The layers: basemaps and overlays',
-    params: {},
-    hash: '#view=9/38.5700/-109.5500',
-    open: 'layers',
-  },
-  {
-    file: '7-folders.png',
+    file: '5-folders.png',
     what: 'Folders: a trip\'s places, sunrise and sunset, on the map beside them',
+    caption: 'Your spots in folders, by trip',
     params: {},
     hash: '#view=10.4/43.7750/-110.6650',
     folders: SAMPLE_FOLDERS,
     open: 'folders',
   },
+  {
+    file: '6-satellite.png',
+    what: 'Satellite imagery: Horseshoe Bend',
+    caption: 'Satellite imagery for scouting',
+    params: { b: 'esri-imagery' },
+    hash: '#view=15.2/36.8790/-111.5105',
+  },
+  {
+    file: '7-layers.png',
+    what: 'The layers: basemaps and overlays',
+    caption: 'Topo, public land, weather and sky layers',
+    params: {},
+    hash: '#view=9/38.5700/-109.5500',
+    open: 'layers',
+  },
 ];
+
+/**
+ * Where the caption and the screen go in a picture `width` x `height`.
+ *
+ * The caption takes the top sixth, under the fifth of the picture that
+ * Play's guidance allows for text, and the screen sits below it at the same
+ * shape as the device, scaled to fit with a margin under it.
+ */
+export function captionLayout({ width, height }) {
+  const portrait = height > width;
+  const band = Math.round(height * 0.17);
+  const margin = Math.round(height * 0.035);
+  const shotHeight = height - band - margin;
+  const shotWidth = Math.round((width * shotHeight) / height);
+  return {
+    band,
+    shotWidth,
+    shotHeight,
+    font: Math.round(portrait ? width * 0.062 : height * 0.065),
+    radius: Math.round(Math.min(width, height) * 0.03),
+    frame: Math.max(2, Math.round(Math.min(width, height) * 0.0025)),
+  };
+}
+
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+}[c]));
+
+/**
+ * The page a captioned picture is photographed from: the caption in the
+ * site's serif over the screen, on the navy of the Play feature graphic so
+ * the listing reads as one set.
+ */
+export function captionedHtml({ width, height, caption, shot }) {
+  const { band, shotWidth, shotHeight, font, radius, frame } = captionLayout({ width, height });
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: ${width}px; height: ${height}px; overflow: hidden; }
+  body {
+    background: #1f2846; color: #f2ece3;
+    display: flex; flex-direction: column; align-items: center;
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Charter, "Bitstream Charter", Georgia, serif;
+  }
+  .caption {
+    height: ${band}px; box-sizing: border-box; padding: 0 ${Math.round(width * 0.07)}px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: ${font}px; font-weight: 600; line-height: 1.15; letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+  img {
+    width: ${shotWidth}px; height: ${shotHeight}px; display: block; box-sizing: border-box;
+    border-radius: ${radius}px; border: ${frame}px solid rgba(242, 236, 227, 0.28);
+    box-shadow: 0 ${Math.round(radius * 0.6)}px ${radius * 2}px rgba(0, 0, 0, 0.4);
+  }
+</style></head><body><div class="caption">${escapeHtml(caption)}</div><img src="${shot}" alt=""></body></html>`;
+}
 
 /** The address of one scene on `site`. */
 export function sceneURL(site, scene) {
@@ -245,7 +320,7 @@ export function sceneURL(site, scene) {
   return url.href;
 }
 
-async function settle(page, scene) {
+export async function settle(page) {
   // Tiles stream in for a while after load; wait for the network to go
   // quiet, but not forever - a server that keeps a request open would hold
   // this to its timeout on every scene.
@@ -269,7 +344,7 @@ async function take(page, site, scene, folder) {
     }, [FOLDERS_KEY, JSON.stringify(scene.folders)]);
   }
   await page.goto(sceneURL(site, scene), { waitUntil: 'load', timeout: 60000 });
-  await settle(page, scene);
+  await settle(page);
 
   if (scene.dismiss) {
     // A card's own Close, so the app closes it the way a tap would.
@@ -295,27 +370,71 @@ async function take(page, site, scene, folder) {
     const summary = page.locator('summary.detail-block-summary', { hasText: title }).first();
     await summary.click();
     if (scene.ready) await page.locator(scene.ready).first().waitFor({ timeout: 15000 }).catch(() => {});
+    if (scene.draw) {
+      // Draw is the one tab on the sky row that is a switch: pressed, it
+      // puts the lines toward the sun, the moon and the Milky Way on the map.
+      await page.locator('button.sky-tab', { hasText: 'Draw' }).first().click();
+      await page.waitForTimeout(1500);
+    }
     // Up to the top of the panel, so the times fill the picture rather
-    // than starting at the bottom edge of it.
-    await summary.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    // than starting at the bottom edge of it. Found again, because pressing
+    // Draw draws the panel afresh.
+    await page.locator('summary.detail-block-summary', { hasText: title }).first()
+      .evaluate((node) => node.scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(800);
   }
   // Whatever was last clicked or opened keeps a focus ring, which in a
   // still picture reads as something highlighted on purpose.
   await page.evaluate(() => document.activeElement?.blur?.());
 
-  const target = path.join(folder, scene.file);
-  await page.screenshot({ path: target, type: 'png', timeout: SHOT_TIMEOUT });
-  let { size } = await stat(target);
-  let written = scene.file;
-  if (size > MAX_BYTES) {
-    // Over Play's limit as a PNG: the same picture as a JPEG instead.
-    await unlink(target);
-    written = scene.file.replace(/\.png$/, '.jpg');
-    await page.screenshot({ path: path.join(folder, written), type: 'jpeg', quality: 90, timeout: SHOT_TIMEOUT });
-    ({ size } = await stat(path.join(folder, written)));
+  const raw = path.join(folder, 'raw', scene.file);
+  return writeOpaque(await page.screenshot({ type: 'png', timeout: SHOT_TIMEOUT }), raw,
+    () => page.screenshot({ type: 'jpeg', quality: 90, timeout: SHOT_TIMEOUT }));
+}
+
+/**
+ * Writes a screenshot as RGB, with no alpha channel: Chromium's PNGs carry
+ * one even when every pixel is opaque, and App Store Connect refuses an
+ * image that has one. Over Play's size limit as a PNG, it is written as a
+ * JPEG instead, taken by `asJpeg`. Returns the file name written and its size.
+ */
+async function writeOpaque(png, target, asJpeg) {
+  const decoded = decodePNG(png);
+  const bytes = encodePNG(decoded.width, decoded.height, decoded.rgba);
+  if (bytes.length <= MAX_BYTES) {
+    await writeFile(target, bytes);
+    return { written: path.basename(target), size: bytes.length, file: target };
   }
-  return { written, size };
+  const jpeg = target.replace(/\.png$/, '.jpg');
+  const shot = await asJpeg();
+  await writeFile(jpeg, shot);
+  return { written: path.basename(jpeg), size: shot.length, file: jpeg };
+}
+
+/** The captioned picture for one scene, made from its raw screen. */
+async function compose(browser, scene, size, rawFile, folder) {
+  const type = rawFile.endsWith('.jpg') ? 'jpeg' : 'png';
+  const shot = `data:image/${type};base64,${(await readFile(rawFile)).toString('base64')}`;
+  const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1 });
+  try {
+    await page.setContent(captionedHtml({ ...size, caption: scene.caption, shot }), { waitUntil: 'load' });
+    // The caption's font, the system serif, ready before the picture is taken.
+    await page.evaluate(() => document.fonts.ready);
+    return await writeOpaque(await page.screenshot({ type: 'png' }), path.join(folder, scene.file),
+      () => page.screenshot({ type: 'jpeg', quality: 90 }));
+  } finally {
+    await page.close();
+  }
+}
+
+/** Last run's pictures for one device, so a scene renamed or dropped does not linger. */
+async function clearOld(folder) {
+  for (const dir of [folder, path.join(folder, 'raw')]) {
+    const names = await readdir(dir).catch(() => []);
+    for (const name of names.filter((entry) => /^\d-[a-z0-9-]+\.(png|jpg)$/.test(entry))) {
+      await unlink(path.join(dir, name));
+    }
+  }
 }
 
 async function main() {
@@ -354,7 +473,8 @@ async function main() {
     const device = DEVICES[name];
     const size = pixels(device);
     const folder = path.join(OUT, name);
-    await mkdir(folder, { recursive: true });
+    await mkdir(path.join(folder, 'raw'), { recursive: true });
+    await clearOld(folder);
     console.log(`\n${name} (${device.store === 'apple' ? 'App Store' : 'Google Play'}): `
       + `${size.width} x ${size.height}, into ${path.relative(ROOT, folder)}/`);
 
@@ -385,7 +505,9 @@ async function main() {
             geolocation: STANDING,
             permissions: ['geolocation'],
           });
-          outcome = await take(await context.newPage(), site, scene, folder);
+          const raw = await take(await context.newPage(), site, scene, folder);
+          await context.close();
+          outcome = await compose(browser, scene, size, raw.file, folder);
         } catch (error) {
           problem = String(error?.message || error).split('\n')[0];
           if (attempt < ATTEMPTS) process.stdout.write('retrying ... ');

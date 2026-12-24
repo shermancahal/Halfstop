@@ -11,8 +11,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  DEVICES, APPLE_SIZES, SCENES, SAMPLE_FOLDERS, devicesFor, pixels, sceneURL,
+  DEVICES, APPLE_SIZES, SCENES, SAMPLE_FOLDERS, devicesFor, pixels, sceneURL, captionLayout, captionedHtml,
 } from '../tools/build-store-screenshots.mjs';
+import { ASSETS, SCALE, BASEMAPS, safeOffset } from '../tools/build-store-header.mjs';
+import { OVERLAYS } from '../assets/js/config.js';
 import { FolderStore, folderTree } from '../assets/js/lib/folders.js';
 import { getPinIcon, DEFAULT_PIN_ICON } from '../assets/js/lib/pin-icons.js';
 
@@ -74,4 +76,53 @@ test('store screenshots: the sample folders are folders the app keeps, nested as
       assert.ok(icon && icon !== DEFAULT_PIN_ICON && getPinIcon(icon)?.id === icon, `${item.feature.properties.name}: ${icon}`);
     }
   }
+});
+
+test('store screenshots: every scene has a short caption, and the first is the light with its lines drawn', () => {
+  for (const scene of SCENES) {
+    assert.ok(scene.caption && scene.caption.length <= 48, `${scene.file}: "${scene.caption}"`);
+    assert.doesNotMatch(scene.caption, /[\u2013\u2014]|best|#1|download/i, `${scene.file} caption`);
+  }
+  assert.equal(SCENES[0].file, '1-light.png');
+  assert.equal(SCENES[0].draw, true);
+});
+
+test('store screenshots: the getting-there scene asks for layers the app has', () => {
+  const scene = SCENES.find((entry) => entry.file === '2-roads-trails.png');
+  const asked = new URL(sceneURL('https://app.halfstop.app/', scene)).searchParams.get('o').split(',');
+  for (const id of ['usfs-mvum', 'usfs-trails']) {
+    assert.ok(asked.includes(id), `${id} not asked for`);
+    assert.ok(OVERLAYS.some((overlay) => overlay.id === id), `${id} is not an overlay`);
+  }
+});
+
+test('store screenshots: the caption takes under a fifth of each picture and the screen fits beside it', () => {
+  for (const [name, device] of Object.entries(DEVICES)) {
+    const size = pixels(device);
+    const layout = captionLayout(size);
+    assert.ok(layout.band / size.height <= 0.2, `${name}: caption band ${layout.band}`);
+    assert.ok(layout.shotWidth <= size.width && layout.band + layout.shotHeight <= size.height, name);
+    // The screen keeps the device's shape, so nothing in it is squashed.
+    assert.ok(Math.abs(layout.shotWidth / layout.shotHeight - size.width / size.height) < 0.002, name);
+  }
+  const html = captionedHtml({ width: 1080, height: 1920, caption: 'Rocks & <trails>', shot: 'data:,' });
+  assert.match(html, /Rocks &amp; &lt;trails&gt;/);
+});
+
+test('store header: Apple\'s sizes, the safe area inside the picture, and whole CSS pixels', () => {
+  assert.deepEqual([ASSETS.header.width, ASSETS.header.height], [3840, 1646]);
+  const { width, height } = ASSETS.search;
+  assert.equal(width * 2, height * 3, 'search artwork is 3:2');
+  assert.ok(width >= 1920 && width <= 3840, 'search artwork is inside Apple\'s range');
+  for (const [name, asset] of Object.entries(ASSETS)) {
+    const { safe } = asset;
+    assert.ok(safe.x >= 0 && safe.y >= 0 && safe.x + safe.width <= asset.width && safe.y + safe.height <= asset.height, name);
+    assert.equal(asset.width % SCALE, 0, name);
+    assert.equal(asset.height % SCALE, 0, name);
+    // Under the map engine's 4096-pixel canvas cap, so it is not stretched.
+    assert.ok(asset.width <= 4096 && asset.height <= 4096, name);
+    const [dx, dy] = safeOffset(asset);
+    assert.ok(Math.abs(dx) < 2 && Math.abs(dy) < 2, `${name}: the safe area is centred, off by ${dx}, ${dy}`);
+  }
+  assert.deepEqual(Object.keys(BASEMAPS), ['house', 'usgs-topo']);
 });
