@@ -156,19 +156,24 @@ Information, or Asset Library). Older iOS versions don't show them.
 
 | Placement | Size | File |
 | --- | --- | --- |
-| Product page header | 3840 × 1646 (21:9), PNG only | `docs/store/app-store-header-house.png` or `-usgs-topo.png` |
-| Search results | 3840 × 2560 (3:2) | `docs/store/app-store-search-house.png` or `-usgs-topo.png` |
+| Product page header | 3840 × 1646 (21:9), PNG only | `docs/store/app-store-header-new-river-gorge-usgs-topo.png` |
+| Search results | 3840 × 2560 (3:2) | `docs/store/app-store-search-new-river-gorge-usgs-topo.png` |
 
 ```
-CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-header.mjs
+CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-header.mjs --basemap=usgs-topo
 ```
 
-It draws the map at Oxbow Bend with the pin's lines toward the sun and moon,
-the app's buttons hidden, on the house topo and on USGS topo. Only the
-middle of each picture (Apple's "art safe area") is shown on every device;
-the `-guides` copies outline it. Upload the plain ones, not the `-guides`
-ones. Apple also takes a 5–30 second video for the header, which this
-doesn't make.
+It draws the map at Long Point in New River Gorge, with the pin's lines
+toward the sun and moon and the app's buttons hidden: the river in its gorge,
+the US 19 bridge, and the relief shading on both sides. `--spot=dolly-sods`
+(Bear Rocks on the Allegheny Front) and `--spot=oxbow-bend` are the
+alternatives, and leaving out `--basemap` draws the house topo as well. The
+map is drawn at a quarter of the size and enlarged four times, so its lines
+and labels stay readable when the App Store shows the picture 400 points
+wide on a phone. Only the middle of each picture (Apple's "art safe area")
+is shown on every device; the `-guides` copies outline it. Upload the plain
+ones, not the `-guides` ones. Apple also takes a 5–30 second video for the
+header, which this doesn't make.
 
 ### Promotional text (170)
 

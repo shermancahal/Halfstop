@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import {
   DEVICES, APPLE_SIZES, SCENES, SAMPLE_FOLDERS, devicesFor, pixels, sceneURL, captionLayout, captionedHtml,
 } from '../tools/build-store-screenshots.mjs';
-import { ASSETS, SCALE, BASEMAPS, safeOffset } from '../tools/build-store-header.mjs';
+import { ASSETS, SCALE, BASEMAPS, SPOTS, safeOffset, viewportFor, cropTo } from '../tools/build-store-header.mjs';
 import { OVERLAYS } from '../assets/js/config.js';
 import { FolderStore, folderTree } from '../assets/js/lib/folders.js';
 import { getPinIcon, DEFAULT_PIN_ICON } from '../assets/js/lib/pin-icons.js';
@@ -117,12 +117,28 @@ test('store header: Apple\'s sizes, the safe area inside the picture, and whole 
   for (const [name, asset] of Object.entries(ASSETS)) {
     const { safe } = asset;
     assert.ok(safe.x >= 0 && safe.y >= 0 && safe.x + safe.width <= asset.width && safe.y + safe.height <= asset.height, name);
-    assert.equal(asset.width % SCALE, 0, name);
-    assert.equal(asset.height % SCALE, 0, name);
+    // The page drawn at SCALE covers the asset, with less than a CSS pixel over.
+    const page = viewportFor(asset);
+    assert.ok(page.width * SCALE >= asset.width && page.width * SCALE - asset.width < SCALE, name);
+    assert.ok(page.height * SCALE >= asset.height && page.height * SCALE - asset.height < SCALE, name);
     // Under the map engine's 4096-pixel canvas cap, so it is not stretched.
-    assert.ok(asset.width <= 4096 && asset.height <= 4096, name);
+    assert.ok(page.width * SCALE <= 4096 && page.height * SCALE <= 4096, name);
     const [dx, dy] = safeOffset(asset);
     assert.ok(Math.abs(dx) < 2 && Math.abs(dy) < 2, `${name}: the safe area is centred, off by ${dx}, ${dy}`);
   }
   assert.deepEqual(Object.keys(BASEMAPS), ['house', 'usgs-topo']);
+  for (const [name, spot] of Object.entries(SPOTS)) {
+    assert.ok(spot.name && Math.abs(spot.lat) <= 90 && Math.abs(spot.lon) <= 180, name);
+    assert.ok(spot.zoom > 0 && spot.zoom < 20, name);
+    assert.doesNotThrow(() => new Intl.DateTimeFormat('en-US', { timeZone: spot.tz }), name);
+  }
+});
+
+test('store header: a screenshot is cut to the asset evenly from both edges', () => {
+  // Four rows of one pixel each, numbered by their red channel.
+  const png = { width: 1, height: 4, rgba: new Uint8Array([0, 0, 0, 255, 1, 0, 0, 255, 2, 0, 0, 255, 3, 0, 0, 255]) };
+  const cut = cropTo(png, 1, 2);
+  assert.deepEqual([cut.width, cut.height], [1, 2]);
+  assert.deepEqual([cut.rgba[0], cut.rgba[4]], [1, 2]);
+  assert.equal(cropTo(png, 1, 4), png);
 });

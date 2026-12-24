@@ -3,7 +3,8 @@
  * The App Store's product page header and search results artwork, which
  * iOS 27 and iPadOS 27 show above an app's name and in search.
  *
- * Usage:  node tools/build-store-header.mjs [site] [--basemap=house|usgs-topo]
+ * Usage:  node tools/build-store-header.mjs [site] [--spot=new-river-gorge]
+ *                                              [--basemap=house|usgs-topo]
  *
  * Both are optional in App Store Connect and reviewed on their own, so they
  * can be changed without a new version of the app. Apple's sizes, from its
@@ -15,16 +16,16 @@
  * Each has an "art safe area" in the middle that every device shows; the rest
  * is cropped differently on each screen. So the picture is the map itself,
  * which still reads when cropped anywhere, with the pin and the start of its
- * lines toward the sun and moon inside the safe area: Oxbow Bend in the
- * Tetons, the same pin as the first screenshot.
+ * lines toward the sun and moon inside the safe area. The spots (SPOTS) are
+ * places with steep ground and water, where the topo has something to show.
  *
  * It is photographed from the live site, like the screenshots, with the
  * app's buttons and panels hidden so only the map is left. Run it on the Mac,
  * where the tiles load. The map's attribution stays in its corner, as the
  * map's licence asks wherever it is shown.
  *
- * Writes docs/store/app-store-header-<basemap>.png and
- * docs/store/app-store-search-<basemap>.png, both RGB with no alpha channel
+ * Writes docs/store/app-store-header-<spot>-<basemap>.png and
+ * docs/store/app-store-search-<spot>-<basemap>.png, both RGB with no alpha channel
  * (Apple refuses one), and a -guides copy of each with the safe area drawn on
  * it, for checking by eye. Not the -guides ones for upload.
  */
@@ -45,14 +46,44 @@ export const ASSETS = {
   search: { width: 3840, height: 2560, safe: { x: 836, y: 765, width: 2168, height: 1030 } },
 };
 
-/** Drawn at twice the CSS size, as a Retina screen would. */
-export const SCALE = 2;
+/**
+ * Pixels per CSS pixel. The App Store shows these pictures small: on a phone
+ * the header is about 400 points across. Drawn at the usual 2x, the app's
+ * lines and labels shrink to hairlines there. At 4x the map is drawn at a
+ * quarter of the size and enlarged, so they come out twice as thick.
+ */
+export const SCALE = 4;
+
+/** The page size for an asset; 1646 / 4 is not whole, so one row over. */
+export function viewportFor({ width, height }) {
+  return { width: Math.ceil(width / SCALE), height: Math.ceil(height / SCALE) };
+}
+
+/** A screenshot cut to the asset's exact size, evenly from both edges. */
+export function cropTo(png, width, height) {
+  if (png.width === width && png.height === height) return png;
+  const left = Math.floor((png.width - width) / 2);
+  const top = Math.floor((png.height - height) / 2);
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const from = ((y + top) * png.width + left) * 4;
+    rgba.set(png.rgba.subarray(from, from + width * 4), y * width * 4);
+  }
+  return { width, height, rgba };
+}
 
 /** The basemaps it can be drawn on: the app's own topo, and the USGS one. */
 export const BASEMAPS = { house: {}, 'usgs-topo': { b: 'usgs-topo' } };
 
-const PIN = { name: 'Oxbow Bend', lat: 43.8547, lon: -110.5883 };
-const ZOOM = 11.4;
+/**
+ * Where the map is drawn: a pin, the zoom for a 960-pixel-wide page, and the
+ * time zone the times on its lines are written in. The first is the default.
+ */
+export const SPOTS = {
+  'new-river-gorge': { name: 'Long Point', lat: 38.0628, lon: -81.0772, zoom: 13.0, tz: 'America/New_York' },
+  'dolly-sods': { name: 'Bear Rocks', lat: 39.0736, lon: -79.2962, zoom: 12.6, tz: 'America/New_York' },
+  'oxbow-bend': { name: 'Oxbow Bend', lat: 43.8547, lon: -110.5883, zoom: 10.6, tz: 'America/Denver' },
+};
 
 /** How far the safe area's middle is from the picture's, in CSS pixels. */
 export function safeOffset({ width, height, safe }) {
@@ -75,17 +106,21 @@ const MAP_ONLY_CSS = `
   .maplibregl-popup, .mapboxgl-popup { display: none !important; }
 `;
 
-async function render(browser, site, basemap, name) {
+async function render(browser, site, spotName, basemap, name) {
   const asset = ASSETS[name];
-  const viewport = { width: asset.width / SCALE, height: asset.height / SCALE };
+  const spot = SPOTS[spotName];
+  const viewport = viewportFor(asset);
+  // The panel is worked on a taller page: under 500 pixels high the app lays
+  // itself out for a phone on its side, which has no rail. The page is cut
+  // to the picture's size once the panel is closed.
   const context = await browser.newContext({
-    viewport, deviceScaleFactor: SCALE, colorScheme: 'light', locale: 'en-US', timezoneId: 'America/Denver',
+    viewport: { width: viewport.width, height: Math.max(viewport.height, 720) }, deviceScaleFactor: SCALE, colorScheme: 'light', locale: 'en-US', timezoneId: spot.tz,
   });
   try {
     const page = await context.newPage();
     const scene = {
-      params: { p: `${PIN.lat.toFixed(6)},${PIN.lon.toFixed(6)}`, pn: PIN.name, ...BASEMAPS[basemap] },
-      hash: `#view=${ZOOM}/${PIN.lat}/${PIN.lon}`,
+      params: { p: `${spot.lat.toFixed(6)},${spot.lon.toFixed(6)}`, pn: spot.name, ...BASEMAPS[basemap] },
+      hash: `#view=${spot.zoom}/${spot.lat}/${spot.lon}`,
     };
     await page.goto(sceneURL(site, scene), { waitUntil: 'load', timeout: 60000 });
     await settle(page);
@@ -101,6 +136,7 @@ async function render(browser, site, basemap, name) {
     await page.locator('button.sky-tab', { hasText: 'Draw' }).first().click();
     await page.waitForTimeout(1000);
     if (await details.getAttribute('aria-pressed') === 'true') await details.click();
+    await page.setViewportSize(viewport);
 
     // Only the map, filling the picture, with the pin in the safe area. The
     // engine caps its canvas at 4096 pixels a side by default; this one is
@@ -114,14 +150,14 @@ async function render(browser, site, basemap, name) {
       // Playwright would try to copy back and lose the page doing it.
       map.once('moveend', () => resolve());
       map.easeTo({ center, zoom, offset, duration: 0 });
-    }), [[PIN.lon, PIN.lat], ZOOM, [dx, dy]]);
+    }), [[spot.lon, spot.lat], spot.zoom, [dx, dy]]);
     // The lines are redrawn to the new view's size a moment after it moves.
     await page.waitForTimeout(800);
     await settle(page);
     await page.evaluate(() => document.activeElement?.blur?.());
 
-    const file = path.join(OUT, `app-store-${name}-${basemap}.png`);
-    const shot = decodePNG(await page.screenshot({ type: 'png', timeout: 120000 }));
+    const file = path.join(OUT, `app-store-${name}-${spotName}-${basemap}.png`);
+    const shot = cropTo(decodePNG(await page.screenshot({ type: 'png', timeout: 120000 })), asset.width, asset.height);
     await writeFile(file, encodePNG(shot.width, shot.height, shot.rgba));
 
     // The same with the safe area outlined, for looking at, not uploading.
@@ -132,7 +168,7 @@ async function render(browser, site, basemap, name) {
         + 'box-sizing:border-box;border:3px dashed #e8590c;z-index:2147483647;pointer-events:none';
       document.body.append(box);
     }, [safe.x / SCALE, safe.y / SCALE, safe.width / SCALE, safe.height / SCALE]);
-    const guides = decodePNG(await page.screenshot({ type: 'png', timeout: 120000 }));
+    const guides = cropTo(decodePNG(await page.screenshot({ type: 'png', timeout: 120000 })), asset.width, asset.height);
     await writeFile(file.replace(/\.png$/, '-guides.png'), encodePNG(guides.width, guides.height, guides.rgba));
     return { file, width: shot.width, height: shot.height };
   } finally {
@@ -143,6 +179,12 @@ async function render(browser, site, basemap, name) {
 async function main() {
   const args = process.argv.slice(2);
   const site = args.find((arg) => !arg.startsWith('--')) || 'https://app.halfstop.app/';
+  const spotName = (args.find((arg) => arg.startsWith('--spot=')) || '').slice('--spot='.length) || Object.keys(SPOTS)[0];
+  if (!SPOTS[spotName]) {
+    console.error(`No such spot: ${spotName}. They are ${Object.keys(SPOTS).join(', ')}.`);
+    process.exitCode = 1;
+    return;
+  }
   const only = (args.find((arg) => arg.startsWith('--basemap=')) || '').slice('--basemap='.length);
   const basemaps = only ? only.split(',') : Object.keys(BASEMAPS);
   const unknown = basemaps.filter((name) => !BASEMAPS[name]);
@@ -163,8 +205,8 @@ async function main() {
   try {
     for (const basemap of basemaps) {
       for (const name of Object.keys(ASSETS)) {
-        process.stdout.write(`${name} on ${basemap} ... `);
-        const { file, width, height } = await render(browser, site, basemap, name);
+        process.stdout.write(`${name} at ${spotName} on ${basemap} ... `);
+        const { file, width, height } = await render(browser, site, spotName, basemap, name);
         console.log(`${path.relative(ROOT, file)} (${width} x ${height})`);
       }
     }
