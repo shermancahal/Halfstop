@@ -212,10 +212,12 @@ export const SCENES = [
     file: '2-roads-trails.png',
     what: 'Getting there: forest roads and every Forest Service trail by name, Dolly Sods, West Virginia',
     caption: 'Forest roads and trails, named on the map',
-    // Nineteen named trails and the forest roads to them in this view, as
-    // counted against the Forest Service's own service.
-    params: { o: overlaysWith(['usfs-mvum', 'usfs-trails']) },
-    hash: '#view=12.6/39.0300/-79.3350',
+    // The middle of the wilderness, where the named trails are thickest
+    // (a dozen and more in a few kilometers, counted against the Forest
+    // Service's own service), with Forest Road 75 along the east edge. On the
+    // USGS topo: on the green house topo the green trails all but vanish.
+    params: { b: 'usgs-topo', o: overlaysWith(['usfs-mvum', 'usfs-trails']) },
+    hash: '#view=13.1/39.0300/-79.3300',
   },
   {
     file: '3-public-land.png',

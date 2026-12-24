@@ -120,19 +120,22 @@ seven per device, each set into its own folder under `docs/store/screenshots/`
 | `tablet-7/` | 2048 x 1152 (16:9) | 7-inch tablet screenshots |
 | `tablet-10/` | 2560 x 1440 (16:9) | 10-inch tablet screenshots |
 
-The scenes are the map over the Tetons, a pin's sun and moon times (Oxbow
-Bend), public land around Moab, sky brightness with its scale along the
-bottom, satellite over Horseshoe Bend, the layers list, and a trip's folders
-of pins in the Tetons - sample folders the script puts in the browser before
-the page loads, so nothing of yours is in the picture. The tablets are landscape and show the panel
-beside the map, as a tablet does. Run it on the Mac, where the map tiles
-load, and look at each before uploading - a scene whose tiles failed comes out
-as an empty map, or with a "not returning any tiles" notice on it. A scene
-that fails is reported and the rest are still taken; `--only=tablet-10` (or
-any of the three, comma-separated) retakes one set. Without Playwright's own
-Chromium, point it at any Chromium browser:
+The scenes follow the description: a pin's sun and moon times with Draw
+pressed, so its lines toward the sun and moon are on the map (Oxbow Bend);
+forest roads and named Forest Service trails at Dolly Sods, on USGS topo;
+public land around Moab; sky brightness with its scale along the bottom; a
+trip's folders of pins in the Tetons (sample folders the script puts in the
+browser before the page loads, so nothing of yours is in the picture);
+satellite over Horseshoe Bend; and the layers. Each has a one-line caption
+over the screen, on the feature graphic's navy, and a plain copy in `raw/`.
+The tablets are landscape and show the panel beside the map, as a tablet
+does. Run it on the Mac, where the map tiles load, and look at each before
+uploading - a scene whose tiles failed comes out as an empty map, or with a
+"not returning any tiles" notice on it. A scene that fails is reported and
+the rest are still taken; `--only=tablet-10` (or any of the three,
+comma-separated) retakes one set. Playwright's own Chromium isn't installed
+on the Mac, so point it at Brave:
 
-```
 CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-screenshots.mjs
 ```
 
@@ -143,6 +146,22 @@ graphics rather than the hidden browser's.
 Upload them in number order; the first three are what shows before anybody
 scrolls. Each scene is a link in the script's `SCENES`, so one can be moved
 somewhere else without touching the rest.
+
+**Other parts of the listing you can change** (Play Console, Grow users ›
+Store presence). Play has no header or footer art beyond the feature
+graphic, but it has these:
+
+- **Promo video**: a YouTube link. It plays at the top of the listing, with
+  the feature graphic as its cover.
+- **Custom store listings**: up to 50 other versions of the listing (name,
+  icon, descriptions, graphics), each shown to people in chosen countries,
+  to people who searched for chosen words, to people who stopped using the
+  app, or at its own link. One could open on the night sky for searches
+  like "milky way".
+- **Store listing experiments**: A/B tests of the icon, feature graphic,
+  screenshots and descriptions against the main listing.
+- **Promotional content**: cards in the Play Store for a major update, an
+  event or an offer, with their own image and dates. A 1.1 card is one use.
 
 **Category**: *Maps & Navigation*. **Tags**: photography, maps, outdoors.
 

@@ -133,16 +133,42 @@ On the Mac, in the clone:
 ```
 cd ~/Halfstop
 git pull
-node tools/build-store-screenshots.mjs --only=apple
+CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-screenshots.mjs --only=apple
 ```
 
-It photographs the live site at each size: the same scenes as Play, plus a
-seventh with a trip's folders in it. If it cannot find a browser, put
-`CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`
-in front of the command. Everything else about it is in
-[play-listing.md](play-listing.md). Look at each picture before uploading, and
-drag them into App Store Connect in number order; the first three are what
-shows in search results.
+It photographs the live site at each size, the same seven scenes as Play, in
+the order the description runs: a pin's times with its lines toward the sun
+and moon, forest roads and named trails at Dolly Sods, public land at Moab,
+dark skies, a trip's folders, satellite and the layers. Each comes out twice:
+in the device's folder with a one-line caption over the screen, and plain in
+`raw/` inside it. Upload one kind or the other, not a mix. Everything else
+about it is in [play-listing.md](play-listing.md). Look at each picture
+before uploading, and drag them into App Store Connect in number order; the
+first three are what shows in search results.
+
+### Product page header and search artwork (iOS 27)
+
+Optional. On iOS 27 and iPadOS 27 the product page can open with a wide
+picture above the name, and search results can show one too. Apple reviews
+them separately from the app, so they can be added or changed while a
+version is live (App Store Connect: the version page under Product Page
+Information, or Asset Library). Older iOS versions don't show them.
+
+| Placement | Size | File |
+| --- | --- | --- |
+| Product page header | 3840 × 1646 (21:9), PNG only | `docs/store/app-store-header-house.png` or `-usgs-topo.png` |
+| Search results | 3840 × 2560 (3:2) | `docs/store/app-store-search-house.png` or `-usgs-topo.png` |
+
+```
+CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-store-header.mjs
+```
+
+It draws the map at Oxbow Bend with the pin's lines toward the sun and moon,
+the app's buttons hidden, on the house topo and on USGS topo. Only the
+middle of each picture (Apple's "art safe area") is shown on every device;
+the `-guides` copies outline it. Upload the plain ones, not the `-guides`
+ones. Apple also takes a 5–30 second video for the header, which this
+doesn't make.
 
 ### Promotional text (170)
 
