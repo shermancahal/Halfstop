@@ -11,7 +11,8 @@ are Apple's; each text below is under its limit.
 
 The in-app purchase setup is separate, in the App Store section of
 [payments.md](payments.md); the build and TestFlight steps are in
-[mobile-app.md](mobile-app.md) §6b.
+[mobile-app.md](mobile-app.md) §6b. Uploading all of this from the Mac with an
+API key, up to the Submit button, is in [store-api-access.md](store-api-access.md).
 
 ---
 

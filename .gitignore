@@ -25,6 +25,8 @@ supabase/.temp/
 *.p12
 *.aab
 *.apk
+# The Play publishing service account's key (docs/store-api-access.md).
+halfstop-play-publisher*.json
 
 # Store screenshots are made on the Mac from the live site
 # (tools/build-store-screenshots.mjs) and uploaded by hand; not kept here.

@@ -10,7 +10,9 @@ lets an internal release out before the listing and most of these forms are
 finished. All of it is needed before a closed or production release.
 
 The in-app purchase setup is separate, in the Google Play section of
-[payments.md](payments.md).
+[payments.md](payments.md). Uploading the build and the listing from the Mac
+with a service account, up to Send for review, is in
+[store-api-access.md](store-api-access.md).
 
 ---
 
