@@ -99,8 +99,25 @@ this one is 495). The same text as the App Store's What's New, word for word:
 | Asset | File |
 | --- | --- |
 | App icon, 512 × 512 | `assets/img/icon-512.png` |
-| Feature graphic, 1024 × 500 | `docs/store/play-feature-graphic.png` - regenerate with `node tools/build-feature-graphic.mjs`, on the Mac for the site's own serif |
+| Feature graphic, 1024 × 500 | `docs/store/play-feature-graphic.png` - `node tools/build-feature-graphic.mjs` on the Mac, below |
 | Phone, 7-inch and 10-inch tablet screenshots, 2 to 8 each | `docs/store/screenshots/` - `node tools/build-store-screenshots.mjs`, below |
+
+Feature graphic: the medallion, name and tagline on navy at the left, over
+the same map as the App Store header (Long Point, New River Gorge, on the
+Byways Topo from Mapbox, with the pin's sun and moon lines) fading in on the
+right. The map is drawn from the live site at twice Play's size, so its lines
+and labels read as they do in the App Store artwork. Run it on the Mac, where
+the map tiles load and the site's serif is installed:
+
+```
+CHROMIUM_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" node tools/build-feature-graphic.mjs
+```
+
+`--spot=dolly-sods` or `--basemap=usgs-topo` pick another map, as for the App
+Store header; `--photo` puts the website's topographic photograph behind it
+instead, as the first graphic had. It also writes the map alone as
+`docs/store/play-feature-map-<spot>-<basemap>.png`, which is not uploaded.
+None of these files is kept in git.
 
 Screenshots: Play wants 16:9 or 9:16 exactly, and a device's own screenshots
 are rarely either, so they are taken by a script instead:

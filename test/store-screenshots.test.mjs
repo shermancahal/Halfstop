@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import {
   DEVICES, APPLE_SIZES, SCENES, SAMPLE_FOLDERS, devicesFor, pixels, sceneURL, captionLayout, captionedHtml,
 } from '../tools/build-store-screenshots.mjs';
-import { ASSETS, SCALE, BASEMAPS, SPOTS, safeOffset, viewportFor, cropTo } from '../tools/build-store-header.mjs';
+import { ASSETS, SCALE, BASEMAPS, SPOTS, safeOffset, viewportFor, cropTo, PLAY_MAP } from '../tools/build-store-header.mjs';
+import { SIZE as FEATURE_SIZE, featureGraphicOptions, featureGraphicHtml } from '../tools/build-feature-graphic.mjs';
 import { OVERLAYS, BASEMAPS as APP_BASEMAPS } from '../assets/js/config.js';
 
 const BASEMAP_IDS = APP_BASEMAPS.map((basemap) => basemap.id);
@@ -145,4 +146,25 @@ test('store header: a screenshot is cut to the asset evenly from both edges', ()
   assert.deepEqual([cut.width, cut.height], [1, 2]);
   assert.deepEqual([cut.rgba[0], cut.rgba[4]], [1, 2]);
   assert.equal(cropTo(png, 1, 4), png);
+});
+
+test('feature graphic: the map behind it is twice Play\'s size, with the pin right of the name', () => {
+  assert.deepEqual([FEATURE_SIZE.width, FEATURE_SIZE.height], [1024, 500]);
+  assert.deepEqual([PLAY_MAP.width, PLAY_MAP.height], [FEATURE_SIZE.width * 2, FEATURE_SIZE.height * 2]);
+  const page = viewportFor(PLAY_MAP);
+  assert.deepEqual([page.width * SCALE, page.height * SCALE], [PLAY_MAP.width, PLAY_MAP.height]);
+  const { safe } = PLAY_MAP;
+  assert.ok(safe.x >= 0 && safe.y >= 0 && safe.x + safe.width <= PLAY_MAP.width && safe.y + safe.height <= PLAY_MAP.height);
+  // The pin sits in the right third, where the navy has faded out.
+  assert.ok((safe.x + safe.width / 2) / PLAY_MAP.width > 0.72);
+});
+
+test('feature graphic: the map by default, the photograph on request, nonsense refused', () => {
+  assert.deepEqual(featureGraphicOptions([]), { photo: false, spot: 'new-river-gorge', basemap: 'byways-mapbox' });
+  assert.equal(featureGraphicOptions(['--photo']).photo, true);
+  assert.equal(featureGraphicOptions(['--spot=dolly-sods', '--basemap=usgs-topo']).spot, 'dolly-sods');
+  assert.throws(() => featureGraphicOptions(['--spot=nowhere']), /No such spot/);
+  assert.throws(() => featureGraphicOptions(['--basemap=nope']), /No such basemap/);
+  const html = featureGraphicHtml({ background: 'data:,', mark: 'data:,', name: 'Halfstop', tagline: 'Find the spot.', map: true });
+  assert.match(html, /rgba\(31,40,70,0\) 72%/, 'the navy fades out so the map shows');
 });

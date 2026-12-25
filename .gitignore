@@ -31,3 +31,5 @@ supabase/.temp/
 docs/store/screenshots/
 # The App Store header and search artwork, made the same way (tools/build-store-header.mjs).
 docs/store/app-store-*.png
+# Play's feature graphic and the map behind it, made the same way (tools/build-feature-graphic.mjs).
+docs/store/play-feature-*.png

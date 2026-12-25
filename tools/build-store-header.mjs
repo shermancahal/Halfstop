@@ -89,6 +89,14 @@ export const SPOTS = {
   'oxbow-bend': { name: 'Oxbow Bend', lat: 43.8547, lon: -110.5883, zoom: 10.6, tz: 'America/Denver' },
 };
 
+/**
+ * The map behind Google Play's feature graphic (tools/build-feature-graphic.mjs),
+ * drawn at twice the graphic's 1024 x 500 and halved there. Play shows the
+ * whole picture, so the box is not a safe area but where the pin goes: right
+ * of center, clear of the medallion and the name on the left.
+ */
+export const PLAY_MAP = { width: 2048, height: 1000, safe: { x: 1440, y: 340, width: 320, height: 320 } };
+
 /** How far the safe area's middle is from the picture's, in CSS pixels. */
 export function safeOffset({ width, height, safe }) {
   return [
@@ -110,15 +118,20 @@ const MAP_ONLY_CSS = `
   .maplibregl-popup, .mapboxgl-popup { display: none !important; }
 `;
 
-async function render(browser, site, spotName, basemap, name) {
-  const asset = ASSETS[name];
+/**
+ * The map at a spot on a basemap, with the pin's lines drawn and the pin in
+ * the middle of the asset's safe box, written to `file` as RGB. With
+ * `withGuides`, a copy with the box outlined goes next to it.
+ */
+export async function renderMap(browser, site, { spot: spotName, basemap, asset, file, withGuides = false }) {
   const spot = SPOTS[spotName];
   const viewport = viewportFor(asset);
-  // The panel is worked on a taller page: under 500 pixels high the app lays
-  // itself out for a phone on its side, which has no rail. The page is cut
-  // to the picture's size once the panel is closed.
+  // The panel is worked on a page the size of a laptop's: under 500 pixels
+  // high the app lays itself out for a phone on its side, and under 820 wide
+  // for a phone, neither of which has the rail. The page is cut to the
+  // picture's size once the panel is closed.
   const context = await browser.newContext({
-    viewport: { width: viewport.width, height: Math.max(viewport.height, 720) }, deviceScaleFactor: SCALE, colorScheme: 'light', locale: 'en-US', timezoneId: spot.tz,
+    viewport: { width: Math.max(viewport.width, 1024), height: Math.max(viewport.height, 720) }, deviceScaleFactor: SCALE, colorScheme: 'light', locale: 'en-US', timezoneId: spot.tz,
   });
   try {
     const page = await context.newPage();
@@ -160,9 +173,10 @@ async function render(browser, site, spotName, basemap, name) {
     await settle(page);
     await page.evaluate(() => document.activeElement?.blur?.());
 
-    const file = path.join(OUT, `app-store-${name}-${spotName}-${basemap}.png`);
     const shot = cropTo(decodePNG(await page.screenshot({ type: 'png', timeout: 120000 })), asset.width, asset.height);
     await writeFile(file, encodePNG(shot.width, shot.height, shot.rgba));
+
+    if (!withGuides) return { file, width: shot.width, height: shot.height };
 
     // The same with the safe area outlined, for looking at, not uploading.
     const { safe } = asset;
@@ -178,6 +192,16 @@ async function render(browser, site, spotName, basemap, name) {
   } finally {
     await context.close();
   }
+}
+
+/** Chromium as the screenshots use it: WebGL drawn in software unless the window shows. */
+export async function launchBrowser() {
+  const { chromium } = await import('playwright');
+  return chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    headless: !process.env.HEADED,
+    args: process.env.HEADED ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
 }
 
 async function main() {
@@ -198,19 +222,16 @@ async function main() {
     return;
   }
 
-  // As in the screenshots: WebGL drawn in software unless the window shows.
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-    headless: !process.env.HEADED,
-    args: process.env.HEADED ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-  });
+  const browser = await launchBrowser();
   await mkdir(OUT, { recursive: true });
   try {
     for (const basemap of basemaps) {
       for (const name of Object.keys(ASSETS)) {
         process.stdout.write(`${name} at ${spotName} on ${basemap} ... `);
-        const { file, width, height } = await render(browser, site, spotName, basemap, name);
+        const { file, width, height } = await renderMap(browser, site, {
+          spot: spotName, basemap, asset: ASSETS[name], withGuides: true,
+          file: path.join(OUT, `app-store-${name}-${spotName}-${basemap}.png`),
+        });
         console.log(`${path.relative(ROOT, file)} (${width} x ${height})`);
       }
     }
