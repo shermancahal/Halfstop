@@ -58,3 +58,39 @@ test('a docked card with no room above it asks for no pan', async () => {
   const { shiftAboveCard } = await import('../assets/js/lib/card-fit.js');
   assert.equal(shiftAboveCard(600, 40, 64), 0);
 });
+
+/** A map with a flight that ends when the test says so. */
+function flyingMap() {
+  const handlers = [];
+  return {
+    easing: true,
+    isEasing() { return this.easing; },
+    once(type, run) { if (type === 'moveend') handlers.push(run); return this; },
+    land() { this.easing = false; handlers.splice(0).forEach((run) => run()); },
+  };
+}
+const frame = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test('a move asked for in flight waits for the landing', async () => {
+  const { afterFlight } = await import('../assets/js/lib/card-fit.js');
+  const map = flyingMap();
+  const card = {};
+  let moved = 0;
+  assert.equal(afterFlight(map, card, () => { moved += 1; }), true);
+  // Asked again before landing, as a growing card does: still one move.
+  assert.equal(afterFlight(map, card, () => { moved += 1; }), true);
+  await frame();
+  assert.equal(moved, 0, 'nothing moves while the flight is going');
+  map.land();
+  await frame();
+  assert.equal(moved, 1, 'one move, after it lands');
+});
+
+test('a move asked for on a still map goes ahead at once', async () => {
+  const { afterFlight } = await import('../assets/js/lib/card-fit.js');
+  const map = flyingMap();
+  map.easing = false;
+  assert.equal(afterFlight(map, {}, () => assert.fail('nothing to wait for')), false);
+  // A map without the question, like the smoke test's stand-in, is still.
+  assert.equal(afterFlight({}, {}, () => assert.fail('nothing to wait for')), false);
+});

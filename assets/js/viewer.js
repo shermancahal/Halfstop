@@ -61,7 +61,7 @@ import { previewFor, swatchSVG, tileURL } from './lib/preview.js';
 import { Account, isConfigured as accountsAvailable, displayName } from './lib/account.js';
 import { createAccountPanel } from './lib/account-panel.js';
 import { wireSettingsMenu as wireSharedSettingsMenu } from './lib/settings-menu.js';
-import { CARD_MARGIN, cardShift, listHeightToFit, shiftAboveCard } from './lib/card-fit.js';
+import { CARD_MARGIN, afterFlight, cardShift, listHeightToFit, shiftAboveCard } from './lib/card-fit.js';
 import {
   formatDD, formatDMS, formatDDM, toUTM, distanceBearing, compassPoint, reverseGeocode, searchPlaces,
   parseCoordinate, lookupProvider, mergeSearchResults, searchCredit,
@@ -601,6 +601,8 @@ function keepCardInView(popup) {
   const map = state.map;
   const card = popup?.getElement?.();
   if (!map?.panBy || !card?.isConnected) return;
+  // A card opened as the map flies to its spot is measured where it lands.
+  if (afterFlight(map, popup, () => keepCardInView(popup))) return;
   const area = map.getContainer().getBoundingClientRect();
   const sheet = map.getPadding?.()?.bottom || 0;
   const top = area.top + CARD_MARGIN;
@@ -1991,9 +1993,11 @@ function goToPlace(place) {
    * so a saved result hands off to the panel that holds those instead.
    */
   if (place.saved) {
+    // Picked first: on a phone that opens the sheet, and the flight then ends
+    // in the part of the map the sheet leaves showing.
+    selectPin(place.saved.folderId, place.saved.itemId);
     if (place.bbox) fitTo(place.bbox);
     else state.map.flyTo({ center: place.center, zoom: Math.max(state.map.getZoom() || 0, 14), duration: 900 });
-    selectPin(place.saved.folderId, place.saved.itemId);
     return;
   }
 
@@ -2061,12 +2065,12 @@ function setSheetFull(full) {
  * there is no map showing to center anything in.
  */
 let sheetPaddingHooked = false;
-function syncSheetPadding() {
+function syncSheetPadding({ landed = false } = {}) {
   const map = state.map;
   if (!map?.getPadding || !map.getContainer) return;
   if (!sheetPaddingHooked) {
     sheetPaddingHooked = true;
-    map.on('resize', syncSheetPadding);
+    map.on('resize', () => syncSheetPadding());
   }
   const box = map.getContainer();
   const width = box.clientWidth;
@@ -2077,7 +2081,13 @@ function syncSheetPadding() {
   if ((now.bottom || 0) === bottom && !now.top && !now.left && !now.right) return;
   // A docked card sits on the sheet's top edge rather than under the sheet.
   box.style.setProperty('--card-dock', `${bottom}px`);
-  const center = map.unproject([width / 2, (height - bottom) / 2]);
+  /*
+   * A sheet opened mid-flight waits for the landing; setting the padding now
+   * would stop the flight where it is. Then the place landed on is what goes
+   * to the new middle, rather than whatever is there.
+   */
+  if (afterFlight(map, syncSheetPadding, () => syncSheetPadding({ landed: true }))) return;
+  const center = landed ? map.getCenter() : map.unproject([width / 2, (height - bottom) / 2]);
   map.jumpTo({ center, padding: { top: 0, right: 0, bottom, left: 0 } });
 }
 

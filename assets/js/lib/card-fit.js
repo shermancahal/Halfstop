@@ -63,3 +63,34 @@ export function shiftAboveCard(pointY, cardTop, top = 0) {
   if (pointY >= top + clear && pointY <= cardTop - clear) return 0;
   return Math.round(pointY - (top + (cardTop - top) / 2));
 }
+
+/**
+ * Hold a move of the map until a flight under way has landed.
+ *
+ * Any pan or jump stops a camera move already going. Tapping a search result
+ * starts a flight and opens a card at once, and on a phone the card's nudge a
+ * frame later, or the sheet's padding, stopped the flight just after it left:
+ * the map stayed at the old place's longitude and the new place's latitude.
+ * Looking for Saint Paul from Michigan left it in northern Michigan.
+ *
+ * Returns true when the map is in flight. `then` runs once the flight has
+ * ended, a frame later so it is not inside whatever ended it, and only once
+ * per `key` however often it is asked while waiting.
+ *
+ * @param {object} map   the GL map
+ * @param {object} key   what is waiting: a card, or the function itself
+ * @param {Function} then
+ * @returns {boolean}
+ */
+const waitingToLand = new WeakSet();
+export function afterFlight(map, key, then) {
+  if (!map?.isEasing?.()) return false;
+  if (waitingToLand.has(key)) return true;
+  waitingToLand.add(key);
+  const later = globalThis.requestAnimationFrame || ((run) => setTimeout(run, 0));
+  map.once('moveend', () => later(() => {
+    waitingToLand.delete(key);
+    then();
+  }));
+  return true;
+}
