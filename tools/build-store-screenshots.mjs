@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Screenshots for the store listings: Google Play's phone, 7" and 10" tablet,
- * and the App Store's 6.9" iPhone and 13" iPad.
+ * and the App Store's 6.3" and 6.9" iPhone and 13" iPad.
  *
  * Usage:  node tools/build-store-screenshots.mjs [site] [--only=play|apple|phone,ipad-13,...]
  *
  *   site   where to photograph, default https://app.halfstop.app/ - the
  *          website is the app, so the live site is what the app shows
- *   --only the devices to take, default all five; `play` and `apple` name
+ *   --only the devices to take, default all six; `play` and `apple` name
  *          each store's set
  *
  * CHROMIUM_PATH picks the browser, for a machine where Playwright's own
@@ -65,8 +65,14 @@ const OUT = path.join(ROOT, 'docs', 'store', 'screenshots');
  *   phone      360 x 640   at 3  = 1080 x 1920   Play, 9:16
  *   tablet-7   1024 x 576  at 2  = 2048 x 1152   Play, 16:9
  *   tablet-10  1280 x 720  at 2  = 2560 x 1440   Play, 16:9
+ *   iphone-6.3 402 x 874   at 3  = 1206 x 2622   App Store, 6.3" display
  *   iphone-6.9 440 x 956   at 3  = 1320 x 2868   App Store, 6.9" display
  *   ipad-13    1024 x 1366 at 2  = 2048 x 2732   App Store, 13" display
+ *
+ * The 6.3" set is the one App Store Connect requires ("iPhone with Dynamic
+ * Island, medium display": the iPhone 15, 16 and 17 and their Pro models),
+ * and the only iPhone slot it offers until one is filled. It refuses the
+ * 6.9" size there; that set is optional, for the large iPhones.
  *
  * The iPad is portrait and 1024 wide, past the 820 px the map switches to
  * its phone layout at, so it shows the panel beside the map as an iPad does.
@@ -75,6 +81,7 @@ export const DEVICES = {
   phone: { store: 'play', viewport: { width: 360, height: 640 }, scale: 3, min: 320, max: 3840 },
   'tablet-7': { store: 'play', viewport: { width: 1024, height: 576 }, scale: 2, min: 320, max: 3840 },
   'tablet-10': { store: 'play', viewport: { width: 1280, height: 720 }, scale: 2, min: 1080, max: 7680 },
+  'iphone-6.3': { store: 'apple', viewport: { width: 402, height: 874 }, scale: 3 },
   'iphone-6.9': { store: 'apple', viewport: { width: 440, height: 956 }, scale: 3 },
   'ipad-13': { store: 'apple', viewport: { width: 1024, height: 1366 }, scale: 2 },
 };
@@ -85,6 +92,7 @@ export const DEVICES = {
  * devices above are checked against these in the tests.
  */
 export const APPLE_SIZES = {
+  'iphone-6.3': [[1179, 2556], [1206, 2622]],
   'iphone-6.9': [[1260, 2736], [1290, 2796], [1320, 2868]],
   'ipad-13': [[2064, 2752], [2048, 2732]],
 };

@@ -39,14 +39,16 @@ test('store screenshots: every App Store device is a size App Store Connect take
     assert.ok(APPLE_SIZES[name].some(([w, h]) => w === width && h === height),
       `${name} comes out ${width} x ${height}, which App Store Connect refuses`);
   }
-  // The two displays App Store Connect insists on are both there.
-  assert.deepEqual(devicesFor('apple'), ['iphone-6.9', 'ipad-13']);
+  // The two displays App Store Connect insists on are there: the 6.3"
+  // iPhone (it refuses the 6.9" size in that slot) and the 13" iPad.
+  assert.deepEqual(devicesFor('apple'), ['iphone-6.3', 'iphone-6.9', 'ipad-13']);
+  assert.deepEqual([pixels(DEVICES['iphone-6.3']).width, pixels(DEVICES['iphone-6.3']).height], [1206, 2622]);
 });
 
 test('store screenshots: --only takes a device, a store, or both, and passes nonsense back', () => {
   assert.deepEqual(devicesFor(''), Object.keys(DEVICES));
   assert.deepEqual(devicesFor('play'), ['phone', 'tablet-7', 'tablet-10']);
-  assert.deepEqual(devicesFor('ipad-13,apple'), ['ipad-13', 'iphone-6.9']);
+  assert.deepEqual(devicesFor('ipad-13,apple'), ['ipad-13', 'iphone-6.3', 'iphone-6.9']);
   assert.deepEqual(devicesFor('bogus'), ['bogus']);
 });
 

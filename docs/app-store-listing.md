@@ -122,11 +122,17 @@ an account, and an account is optional.
 ### Screenshots
 
 App Store Connect requires two sets for this app, because it runs on iPad as
-well as iPhone. It scales them down for every smaller device.
+well as iPhone: the iPhone slot called *iPhone with Dynamic Island (medium
+display)*, which is the 6.3" iPhones (15, 16, 17 and their Pro models), and
+the 13" iPad. It scales them down for every smaller device. Until the 6.3"
+slot is filled it is the only iPhone slot offered, and it refuses the 6.9"
+size with "File dimensions are invalid". The 6.9" set is optional, for the
+large iPhones; without it they show the 6.3" set.
 
 | Display | Size | Folder |
 | --- | --- | --- |
-| iPhone 6.9" | 1320 × 2868 | `docs/store/screenshots/iphone-6.9/` |
+| iPhone 6.3" (required) | 1206 × 2622 | `docs/store/screenshots/iphone-6.3/` |
+| iPhone 6.9" (optional) | 1320 × 2868 | `docs/store/screenshots/iphone-6.9/` |
 | iPad 13" | 2048 × 2732 | `docs/store/screenshots/ipad-13/` |
 
 On the Mac, in the clone:
