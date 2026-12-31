@@ -232,7 +232,18 @@ const v=q.get(typeof o.hash==='string'?o.hash:'map');
 if(v){const p=v.split('/').map(Number);
 if(p.length>=3&&p.every(n=>Number.isFinite(n))){this._z=p[0];this._c={lng:p[2],lat:p[1]}}}}
 setTimeout(()=>{this.fire('style.load');           // sources NOT loaded yet
-  setTimeout(()=>{this._ready=true;this.fire('styledata');this.fire('idle');this.fire('load')},30)},0)}
+  setTimeout(()=>this._settle(true),30)},0)}
+// Going ready the way Mapbox GL does, styledata included. GL fires that one
+// from inside a frame: at the end of Style.update, after the frame's layers
+// have been evaluated and before its symbols are placed. A layer added from a
+// handler there was never evaluated, and placement throws on it - "Cannot read
+// properties of undefined (reading 'get')" from continuePlacement, which USGS
+// Topo threw on every first load while the app added its pins from exactly
+// there. So a layer added inside it throws here too: uncaught, and after the
+// add has gone through, as the real one does.
+_settle(load){this._ready=true;this._midFrame=true;
+  try{this.fire('styledata')}finally{this._midFrame=false}
+  this.fire('idle');if(load)this.fire('load')}
 _apply(s){this._l.clear();this._s.clear();this._img.clear();if(s&&s.layers)for(const l of s.layers)this._l.set(l.id,l)}
 loaded(){return this._ready}isStyleLoaded(){return this._ready}
 // Mounts the control, as the real one does: calls onAdd and appends what it
@@ -261,7 +272,9 @@ addImage(i,d){if(!this._ready)throw new Error('Style is not done loading');this.
 removeImage(i){this._img.delete(i)}
 hasImage(i){return this._img.has(i)}imageIds(){return [...this._img.keys()]}
 addSource(i,c){this._s.set(i,new Src(c.data,c))}getSource(i){return this._s.get(i)}removeSource(i){this._s.delete(i)}
-addLayer(l,b){if(b&&!this._l.has(b))throw new Error('before missing '+b);this._l.set(l.id,l)}
+addLayer(l,b){if(b&&!this._l.has(b))throw new Error('before missing '+b);
+if(this._midFrame){const id=l.id;setTimeout(()=>{throw new TypeError("Cannot read properties of undefined (reading 'get'): layer "+id+" was added from inside a frame's styledata")})}
+this._l.set(l.id,l)}
 getLayer(i){return this._l.get(i)}removeLayer(i){this._l.delete(i)}layerIds(){return [...this._l.keys()]}
 moveLayer(){}
 // Recorded rather than ignored: a paint property that does not belong to the
@@ -280,7 +293,7 @@ setStyle(s,o){this._ready=false;
   const full=!o||o.diff===false;
   this._apply(s);
   setTimeout(()=>{if(full)this.fire('style.load');
-    setTimeout(()=>{this._ready=true;this.fire('styledata');this.fire('idle')},30)},0)}
+    setTimeout(()=>this._settle(false),30)},0)}
 getStyle(){return{layers:[...this._l.values()]}}getBounds(){return new Bounds(-85,35,-83,37)}
 // A camera that remembers where it was put.
 // These returned constants for a long time, which made every assertion about
@@ -7267,6 +7280,84 @@ const vague = await openAt({ fix: { ...COLORADO, accuracy: 40000 } });
 check('a sharp fix and a vague one are centred the same way',
   [sharp.lon, sharp.lat], [vague.lon, vague.lat]);
 check('but the vague one is not drawn at street zoom', vague.zoom < sharp.zoom, true);
+
+/*
+ * A first load, on the real map engine, builds the app's layers itself.
+ *
+ * Everything above runs on the stub, which goes ready in one step and so
+ * cannot show the bug this is for. The app's first build waited on
+ * isStyleLoaded(), which waits on every tile on screen; each retry put itself
+ * back at the end of the queue, so when the first frame settled the backstop
+ * in keepAppLayersAlive got there first, found no folder source, and rebuilt
+ * everything. On every first load, on both basemaps, with a warning in the
+ * console - and on Mapbox GL an uncaught error out of symbol placement, which
+ * the stub's mid-frame styledata now models. The map recovered, so it read as
+ * noise.
+ *
+ * So: a fresh context each time with nothing saved, no token so every basemap
+ * is drawn by the MapLibre this site serves itself, and tiles that answer, so
+ * the style really settles. The link is the one it was reported with. The
+ * last load switches the wildfire layer on, which is added at startup on
+ * every basemap and has to end up under the pins, not over them.
+ */
+console.log('\nA first load on the real map engine builds its own layers');
+
+// A PNG that decodes. PIXEL is enough for an <img>, but GL rejects it as a tile.
+const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mN49+IGAAV2Aq9QlA7fAAAAAElFTkSuQmCC', 'base64');
+
+const firstLoad = async (search) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  const tab = await ctx.newPage();
+  const said = [];
+  tab.on('console', (message) => said.push(message.text()));
+  tab.on('pageerror', (error) => said.push(`pageerror: ${error.message}`));
+  await tab.route('**/*', (route) => {
+    const target = route.request().url();
+    if (/\/assets\/js\/token\.js(\?|$)/.test(target)) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body: "window.ABMAP_MAPBOX_TOKEN = '';\n" });
+    }
+    if (target.startsWith(new URL(URL_UNDER_TEST).origin)) return route.continue();
+    // A raster tile from whoever serves it: z/x/y or z/y/x, extension or not.
+    if (/\/\d+\/\d+\/\d+(\.\w+)?(\?|$)/.test(target)) {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: TILE });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await tab.goto(`${MAP_URL}?p=43.854700,-110.588300&pn=Oxbow+Bend${search}#view=11.4/43.8547/-110.5883`,
+    { waitUntil: 'load' });
+  const settled = await tab.waitForFunction(() => window.abmapMap?.loaded?.(), null, { timeout: 20000 })
+    .then(() => true, () => false);
+  // A beat past the settled frame, for whatever was queued on it.
+  await tab.waitForTimeout(400);
+  const seen = await tab.evaluate(() => {
+    const map = window.abmapMap;
+    return {
+      real: typeof window.maplibregl?.getVersion === 'function',
+      folders: Boolean(map?.getSource?.('folders') && map.getSource('folder-pins')),
+      ids: map?.getStyle?.()?.layers?.map((layer) => layer.id) || [],
+    };
+  });
+  await ctx.close();
+  return { ...seen, settled, said };
+};
+
+for (const [name, search] of [['the house topo', ''], ['USGS Topo', '&b=usgs-topo']]) {
+  const load = await firstLoad(search);
+  check(`${name}: drawn by the real MapLibre, not the stub`, load.real, true);
+  check(`${name}: the map settles`, load.settled, true);
+  check(`${name}: the saved-pin sources are on the map`, load.folders, true);
+  check(`${name}: and the backstop did not have to put them there`,
+    load.said.filter((line) => /went missing/.test(line)), []);
+  check(`${name}: nothing thrown on the way`, load.said.filter((line) => line.startsWith('pageerror')), []);
+}
+
+{
+  const load = await firstLoad('&b=usgs-topo&o=wildfire');
+  const overlayTop = load.ids.reduce((top, id, index) => (id.startsWith('overlay-wildfire') ? index : top), -1);
+  check('a layer switched on in the link is on the map', overlayTop >= 0, true);
+  check('under everything the app draws, saved pins included',
+    overlayTop < load.ids.indexOf('storm-area') && overlayTop < load.ids.indexOf('folders-point'), true);
+}
 
 /*
  * Nothing may be wider than the screen, at any phone width.
