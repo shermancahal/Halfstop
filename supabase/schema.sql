@@ -1065,3 +1065,70 @@ create policy "pin photos: remove your own"
 
 -- No update policy, on purpose: a photo is never changed in place. A new
 -- picture is a new id, so an object, once there, is the picture it was.
+
+-- ---------------------------------------------------------------------------
+-- Group availability (schedule.html)
+--
+-- A shared calendar where a group marks the days each person is free. No
+-- account is needed: anyone with the link reads every row and can add or
+-- change a row, which is what lets a friend pick their own name on a second
+-- device and fix their days. There is no delete policy, so the worst a stranger
+-- can do is edit, never wipe the table; clearing your days saves an empty list.
+--
+-- `cal` keeps separate groups apart: schedule.html?g=fall-trip reads and
+-- writes only the rows whose cal is 'fall-trip'. Without ?g= it is 'main'.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.availability (
+  id          uuid primary key default gen_random_uuid(),
+  cal         text not null default 'main',
+  name        text not null,
+  dates       date[] not null default '{}',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint availability_cal_shape  check (cal ~ '^[a-z0-9-]{1,40}$'),
+  constraint availability_name_shape check (char_length(btrim(name)) between 1 and 40),
+  constraint availability_dates_size check (coalesce(cardinality(dates), 0) <= 400)
+);
+
+create index if not exists availability_cal_idx on public.availability (cal);
+
+alter table public.availability enable row level security;
+
+-- Only these columns can be written from the browser; ids and timestamps are
+-- the database's.
+revoke all on public.availability from anon, authenticated;
+grant select on public.availability to anon, authenticated;
+grant insert (cal, name, dates) on public.availability to anon, authenticated;
+grant update (name, dates) on public.availability to anon, authenticated;
+
+drop policy if exists "availability is readable by anyone with the link" on public.availability;
+create policy "availability is readable by anyone with the link"
+  on public.availability for select to anon, authenticated
+  using (true);
+
+drop policy if exists "anyone can add their availability" on public.availability;
+create policy "anyone can add their availability"
+  on public.availability for insert to anon, authenticated
+  with check (true);
+
+drop policy if exists "anyone can change availability" on public.availability;
+create policy "anyone can change availability"
+  on public.availability for update to anon, authenticated
+  using (true) with check (true);
+
+create or replace function private.touch_availability()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists availability_touch on public.availability;
+create trigger availability_touch
+  before update on public.availability
+  for each row execute function private.touch_availability();
